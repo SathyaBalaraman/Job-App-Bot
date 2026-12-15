@@ -1,20 +1,27 @@
 About the job
-Role - Associate Software Development Engineer (SDE)
-Experience: 2-5 Years
-About the RoleThe SDE builds and optimizes responsive websites, web applications and AI-powered solutions. You will work across frontend, backend and AI integration, and keep products fast, searchable and reliable.
-Key Responsibilities
-Build, maintain, troubleshoot and optimize responsive websites and web applications.
-Develop server-side logic and APIs.
-Build AI-powered features using LLMs and AI integrations.
-Deploy and manage applications on hosting platforms using Git-based version control.
-Improve search performance and track it through analytics.
-Develop, customize and maintain WordPress websites.
+Job Type: Full-timeExperience: 1–4 Years (Flexible based on skills)Work Mode: Remote
 
-Key Requirements
-Proficiency in HTML5, CSS3, JavaScript, React.js, Redux and Next.js.
-Experience with Node.js, MongoDB, PostgreSQL and SQL/NoSQL concepts.
-Knowledge of RAG, vector embeddings and vector databases such as Pinecone.
-Experience with Git and version control.
-Hands-on experience with Vercel, Hostinger, WP Engine, HostGator and GoDaddy.
-Working knowledge of Google Search Console (GSC), Google Analytics 4 (GA4) and SEO fundamentals, including crawling, indexing and sitemap management.
-Strong working knowledge of WordPress.
+About the RoleWe are looking for a skilled and passionate Full Stack App Developer with strong expertise in Flutter mobile application development. The ideal candidate should be capable of developing scalable, high-performance mobile applications and should also have knowledge of full-stack web development.
+Key Responsibilities
+Design, develop, and maintain cross-platform mobile applications using Flutter.
+Build responsive and scalable web applications using React.js and TypeScript.
+Develop and integrate REST APIs and backend services.
+Work with databases, cloud platforms, and third-party integrations.
+Collaborate with the team to design, develop, test, and deploy applications.
+Optimize application performance, scalability, and user experience.
+Mandatory Requirements
+Strong hands-on experience with Flutter and Dart.
+Must have a MacBook for development and iOS application builds.
+Good understanding of mobile app architecture and API integration.
+Knowledge of Git and version control systems.
+Preferred SkillsCandidates with knowledge or experience in the following technologies will be highly preferred:
+Backend: Golang, Python, Node.js / JavaScript.
+Frontend: React.js, TypeScript, Next.js.
+Cloud Platforms: Google Cloud Platform (GCP), AWS.
+Database: MongoDB, MySQL, PostgreSQL.
+Experience in full-stack web application development.
+What We’re Looking For
+Strong problem-solving and debugging skills.
+Ability to work independently and take ownership of projects.
+Willingness to learn and work across multiple technologies.
+Passion for building quality mobile and web applications.
