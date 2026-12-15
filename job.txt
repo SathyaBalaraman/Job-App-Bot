@@ -1,0 +1,20 @@
+About the job
+Role - Associate Software Development Engineer (SDE)
+Experience: 2-5 Years
+About the RoleThe SDE builds and optimizes responsive websites, web applications and AI-powered solutions. You will work across frontend, backend and AI integration, and keep products fast, searchable and reliable.
+Key Responsibilities
+Build, maintain, troubleshoot and optimize responsive websites and web applications.
+Develop server-side logic and APIs.
+Build AI-powered features using LLMs and AI integrations.
+Deploy and manage applications on hosting platforms using Git-based version control.
+Improve search performance and track it through analytics.
+Develop, customize and maintain WordPress websites.
+
+Key Requirements
+Proficiency in HTML5, CSS3, JavaScript, React.js, Redux and Next.js.
+Experience with Node.js, MongoDB, PostgreSQL and SQL/NoSQL concepts.
+Knowledge of RAG, vector embeddings and vector databases such as Pinecone.
+Experience with Git and version control.
+Hands-on experience with Vercel, Hostinger, WP Engine, HostGator and GoDaddy.
+Working knowledge of Google Search Console (GSC), Google Analytics 4 (GA4) and SEO fundamentals, including crawling, indexing and sitemap management.
+Strong working knowledge of WordPress.
