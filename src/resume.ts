@@ -17,7 +17,8 @@ export async function loadResume(file = RESUME_PATH): Promise<string> {
   } catch {
     throw new UserError(`${file} is not a valid .docx file. In Word, use Save As and pick "Word Document (.docx)".`);
   }
-  const text = htmlToText(html, { keepLinks: true });
+  // Tabs separate labels from values and titles from dates, so keep them visible.
+  const text = htmlToText(html.replace(/\t+/g, ' | '), { keepLinks: true });
   if (text.length < 100) {
     throw new UserError(`Almost no text could be read from ${file}. It may be an image or use text boxes.`);
   }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { generateJson } from './gemini.js';
+import { generateJson } from './llm.js';
 import type { Job } from './types.js';
 
 export const AnalysisSchema = z.object({

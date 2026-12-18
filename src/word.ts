@@ -17,6 +17,12 @@ const para = (text: string, after = 80, bold = false) =>
   new Paragraph({ spacing: { after }, children: [new TextRun({ text, bold })] });
 const bullet = (text: string) => new Paragraph({ text, bullet: { level: 0 }, spacing: { after: 40 } });
 
+const skillLine = ({ group, items }: Documents['skills'][number]) =>
+  new Paragraph({
+    spacing: { after: 40 },
+    children: [new TextRun({ text: group ? `${group}: ` : '', bold: true }), new TextRun(items.join(', '))],
+  });
+
 function letterhead(docs: Documents): Paragraph[] {
   return [
     new Paragraph({
@@ -24,6 +30,9 @@ function letterhead(docs: Documents): Paragraph[] {
       alignment: AlignmentType.CENTER,
       children: [new TextRun({ text: docs.name, bold: true, size: 36, color: ACCENT })],
     }),
+    ...(docs.headline
+      ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [new TextRun(docs.headline)] })]
+      : []),
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 160 },
@@ -38,15 +47,24 @@ function entries(title: string, items: Documents['experience']): Paragraph[] {
     heading(title),
     ...items.flatMap((item) => [
       new Paragraph({
-        keepNext: item.bullets.length > 0,
+        keepNext: item.bullets.length > 0 || Boolean(item.organization),
         spacing: { before: 100, after: 40 },
         tabStops: [{ type: TabStopType.RIGHT, position: PAGE.width - 2 * MARGIN }],
         children: [
-          new TextRun({ text: item.heading, bold: true }),
-          new TextRun(item.organization ? `, ${item.organization}` : ''),
+          new TextRun({ text: item.organization || item.heading, bold: true }),
           new TextRun(item.dates ? `\t${item.dates}` : ''),
         ],
       }),
+      // Titles get their own line because one job can have several, each with its own dates.
+      ...(item.organization && item.heading
+        ? [
+            new Paragraph({
+              keepNext: item.bullets.length > 0,
+              spacing: { after: 40 },
+              children: [new TextRun({ text: item.heading, italics: true })],
+            }),
+          ]
+        : []),
       ...item.bullets.map(bullet),
     ]),
   ];
@@ -70,7 +88,7 @@ export function resumeDocx(docs: Documents): Promise<Buffer> {
     ...letterhead(docs),
     heading('Summary'),
     para(docs.summary),
-    ...(docs.skills.length ? [heading('Skills'), para(docs.skills.join(', '))] : []),
+    ...(docs.skills.length ? [heading('Skills'), ...docs.skills.map(skillLine)] : []),
     ...entries('Experience', docs.experience),
     ...entries('Projects', docs.projects),
     ...entries('Education', docs.education),

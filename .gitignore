@@ -1,5 +1,11 @@
+# Private: keys, resumes and results
 .env
-node_modules/
+.env.*
+!.env.example
+*.docx
+*.doc
+*.pdf
 output/
-resume.docx
+
+node_modules/
 ~$*

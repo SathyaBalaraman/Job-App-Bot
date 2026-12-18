@@ -8,7 +8,7 @@ export function htmlToText(html: string, options: { keepLinks?: boolean } = {}):
     $('a[href]').each((_, el) => {
       const href = $(el).attr('href')!.replace(/^mailto:/, '');
       const text = $(el).text();
-      if (/^(https?:|[^\s:]+@)/.test(href) && !text.includes(href)) $(el).text(`${text} (${href})`);
+      if (/^(https?:|[^\s:]+@)/.test(href) && !text.includes(href) && !href.includes(text.trim())) $(el).text(`${text} (${href})`);
     });
   }
   $('br').replaceWith('\n');

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { analyzeJob, fitScore, type Analysis } from './analyze.js';
 import { OUTPUT_DIR, UserError } from './config.js';
+import { currentModel } from './llm.js';
 import { shortHash } from './sources.js';
 import { checkAgainstResume, writeDocuments } from './tailor.js';
 import { trackJob, type TrackedJob } from './tracker.js';
@@ -36,6 +37,8 @@ function report(job: Job, analysis: Analysis, score: number, warnings: string[],
       : []),
     ...(skipped ? ['No resume or cover letter was written because the score is below your minimum.', ''] : []),
     analysis.advice,
+    '',
+    `Written with ${currentModel()}.`,
     '',
     ...(warnings.length ? ['## Check before sending', '', ...warnings.map((w) => `- ${w}`), ''] : []),
     ...section('Missing', 'missing'),

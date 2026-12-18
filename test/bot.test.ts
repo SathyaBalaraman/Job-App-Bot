@@ -12,9 +12,10 @@ import { coverLetterDocx, resumeDocx } from '../src/word.js';
 
 const docs: Documents = {
   name: 'Asha Rao',
+  headline: '',
   contact: ['asha@example.com', '+91 90000 00000'],
   summary: 'Mobile developer with 3 years of Flutter work.',
-  skills: ['Flutter', 'C++', 'Kubernetes'],
+  skills: [{ group: 'Mobile', items: ['Flutter', 'C++', 'Kubernetes'] }],
   experience: [
     { heading: 'App Developer', organization: 'Acme Labs', dates: '2022 - 2025', bullets: ['Cut start time by 40%'] },
   ],
@@ -42,10 +43,79 @@ test('score weighs mandatory requirements and ignores unknown ones', () => {
 
 test('invented skills are removed and invented numbers are reported', () => {
   const { docs: checked, warnings } = checkAgainstResume(docs, resume);
-  assert.deepEqual(checked.skills, ['Flutter', 'C++']);
+  assert.deepEqual(checked.skills, [{ group: 'Mobile', items: ['Flutter', 'C++'] }]);
   assert.equal(warnings.length, 2);
   assert.match(warnings.join(), /Kubernetes/);
   assert.match(warnings.join(), /number 40/);
+});
+
+test('learning skills, glued labels, cut titles and big claims are caught', () => {
+  const source = [
+    'Asha Rao asha@example.com +91 90000 00000',
+    'Mobile | Flutter, Redux, JavaScript',
+    'Learning | React.js, Python, Java (practice projects)',
+    'Acme Labs | 2022 - 2025',
+    'App Developer (from May 2023) | App Intern (2022 - May 2023)',
+    'Moved slow APIs to Node.js. B.Tech Example College',
+  ].join('\n');
+  const { docs: checked, warnings } = checkAgainstResume(
+    {
+      ...docs,
+      summary: 'App developer.',
+      skills: [{ group: '', items: ['Mobile Flutter', 'Flutter', 'JavaScript', 'React.js', 'Java'] }],
+      experience: [{ heading: 'App Developer', organization: 'Acme Labs', dates: '2022 - 2025', bullets: [] }],
+      coverLetter: ['I owned the migration to Node.js.'],
+    },
+    source,
+  );
+  assert.deepEqual(checked.skills, [
+    { group: '', items: ['Flutter', 'JavaScript'] },
+    { group: 'Learning', items: ['React.js', 'Java'] },
+  ]);
+  const all = warnings.join('\n');
+  for (const part of [/Removed skill "Mobile Flutter"/, /left out: Redux/, /left out: Python/, /leaves out part/, /"owned" is accurate/]) {
+    assert.match(all, part);
+  }
+  assert.equal(warnings.length, 5, all);
+});
+
+test('layout slips and letter claims about skills still being learned are corrected', () => {
+  const { docs: checked, warnings } = checkAgainstResume(
+    {
+      ...docs,
+      skills: [{ group: 'Learning', items: ['React.js', 'Spring Boot (practice projects)'] }],
+      experience: [{ heading: 'App Developer', organization: 'Acme Labs | 2022 - 2025', dates: '2022 - 2025', bullets: [] }],
+      other: ['github.com/asha'],
+      coverLetter: [
+        'Dear Hiring Manager,\n\nI build apps in Flutter. I can build web apps using React.js.',
+        'I am learning React.js.\n\nSincerely,\nAsha Rao',
+      ],
+    },
+    `${resume}\ngithub.com/asha\nLearning | React.js, Spring Boot (practice projects)`,
+  );
+  assert.deepEqual(checked.coverLetter, ['I build apps in Flutter.', 'I am learning React.js.']);
+  assert.deepEqual(checked.skills, [{ group: 'Learning', items: ['React.js', 'Spring Boot'] }]);
+  assert.equal(checked.experience[0]!.organization, 'Acme Labs');
+  assert.ok(checked.contact.includes('github.com/asha'));
+  assert.deepEqual(checked.other, []);
+  assert.equal(warnings.length, 1, warnings.join('\n'));
+});
+
+test('promises and stray lines are removed, and lost figures are reported', () => {
+  const { docs: checked, warnings } = checkAgainstResume(
+    {
+      ...docs,
+      skills: [],
+      experience: [],
+      other: ['Cover Letter'],
+      coverLetter: ['I build Flutter apps. I am available for a remote position and can start immediately.'],
+    },
+    `${resume}\nPlay Store (1,000+ downloads)`,
+  );
+  assert.deepEqual(checked.other, []);
+  assert.deepEqual(checked.coverLetter, ['I build Flutter apps.']);
+  assert.match(warnings.join('\n'), /Left out "1,000\+"/);
+  assert.equal(warnings.length, 3, warnings.join('\n'));
 });
 
 test('job data is read from a page, including escaped descriptions', () => {

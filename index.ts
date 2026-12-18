@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { DEFAULT_LIMIT, DEFAULT_MIN_SCORE, UserError } from './src/config.js';
-import { checkGeminiConfig } from './src/gemini.js';
+import { checkModelConfig } from './src/llm.js';
 import { processJob, type ProcessOptions } from './src/process.js';
 import { loadResume } from './src/resume.js';
 import {
@@ -137,7 +137,7 @@ async function main() {
   };
   const limit = wholeNumber(values.limit, DEFAULT_LIMIT, '--limit', 1, 50);
   if (command === 'url' && !args.length) throw new UserError('Please give at least one link.');
-  checkGeminiConfig();
+  checkModelConfig();
   if (command === 'search') adzunaKeys(); // Fail before asking questions.
   const resume = await loadResume();
 
