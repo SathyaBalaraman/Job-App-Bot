@@ -25,10 +25,15 @@ export async function listJobFiles(paths: string[]): Promise<string[]> {
   return [...single, ...found.sort()];
 }
 
-export async function jobFromFile(file: string): Promise<Job> {
-  const description = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '').trim();
-  if (!description) throw new UserError(`${file} is empty.`);
+export function jobFromText(text: string): Job {
+  const description = text.replace(/^\uFEFF/, '').trim();
   return { key: `text:${shortHash(description)}`, description: description.slice(0, MAX_DESCRIPTION) };
+}
+
+export async function jobFromFile(file: string): Promise<Job> {
+  const job = jobFromText(await fs.readFile(file, 'utf8'));
+  if (!job.description) throw new UserError(`${file} is empty.`);
+  return job;
 }
 
 // ---------- Job page URL ----------

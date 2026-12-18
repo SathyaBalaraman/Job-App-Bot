@@ -13,6 +13,20 @@ No keys, resume or results come with this project. Everyone who clones or forks 
 
 5. Optional: to keep working when Gemini is overloaded or out of quota, install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and add `OLLAMA_MODEL=qwen3:8b` to `.env`. With no Gemini key, the bot uses Ollama only.
 
+## Dashboard
+
+```
+npx tsx index.ts web
+```
+
+Open the address it prints. Search, choose jobs, read reports, download documents and track your applications. It only listens on your own computer. Everything below also works from the terminal and uses the same lists, but don't run a command while the dashboard is working on a job.
+
+![Found jobs, ranked by matching skills](docs/found-jobs.png)
+
+![Applications with their scores and statuses](docs/applications.png)
+
+The screenshots use made-up data.
+
 ## Use
 
 ```
@@ -40,6 +54,10 @@ Each job gets a folder in `output/` with `report.md`, `job.txt`, and, when the s
 - **Links:** sites that need a login, such as LinkedIn, often can't be read. Paste the text into a file instead.
 - **Search:** Adzuna shortens descriptions. The bot tries to read the full page, and the report says when it could not.
 - **Privacy:** your resume text is sent to the Gemini API, unless Ollama answers, which runs on your own computer. `resume.docx`, `output/` and `.env` are kept out of git.
+
+## Credits
+
+Inspired by [career-ops](https://github.com/career-ops-hq/career-ops), a much larger project. The code here is separate. Built with help from Claude.
 
 ## Checks
 

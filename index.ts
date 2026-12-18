@@ -1,25 +1,23 @@
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
+import { findJobs, label, processItems, run } from './src/app.js';
 import { DEFAULT_MIN_SCORE, UserError } from './src/config.js';
-import { addToInbox, onlyNew, pickItems, readInbox, type InboxItem } from './src/inbox.js';
+import { pickItems, readInbox, type InboxItem } from './src/inbox.js';
 import { checkModelConfig } from './src/llm.js';
-import { precheck } from './src/precheck.js';
-import { processJob, type ProcessOptions } from './src/process.js';
 import { loadResume } from './src/resume.js';
 import {
   adzunaKeys,
   jobFromFile,
   jobFromUrl,
   listJobFiles,
-  searchAdzuna,
-  withFullDescription,
   type SearchQuery,
 } from './src/sources.js';
 import { loadJobs, markJob, STATUSES } from './src/tracker.js';
-import type { Job } from './src/types.js';
+import { startServer } from './src/server.js';
 
 const HELP = `Job application bot
 
+  npx tsx index.ts web                      Open the dashboard in your browser
   npx tsx index.ts files [file...]          Use job.txt and jobs/*.txt, or the files you name
   npx tsx index.ts url <link...>            Read job pages
   npx tsx index.ts search                   Search Adzuna, rank the jobs, and choose which to process
@@ -32,10 +30,8 @@ Options
   --role, --location, --skills  Answer the search questions up front (skills separated by commas)
   --limit <n>                   With search: process the best n jobs without asking
   --min-score <n>               Lowest score that gets documents (default ${DEFAULT_MIN_SCORE})
+  --port <n>                    Port for the dashboard (default 4321)
   --force                       Process finished, closed or low-scoring jobs anyway`;
-
-const label = (job: { title?: string; company?: string }) =>
-  `${job.title || 'Untitled job'}${job.company ? ` at ${job.company}` : ''}`;
 
 function wholeNumber(value: string | undefined, fallback: number, name: string, min: number, max: number): number {
   if (value === undefined) return fallback;
@@ -71,52 +67,6 @@ async function askSearch({ role, location, skills }: SearchAnswers): Promise<Sea
   };
 }
 
-/** Load and process jobs one by one. One bad job does not stop the rest. */
-async function run(sources: { name: string; load: () => Promise<Job> }[], resume: string, options: ProcessOptions) {
-  const done = new Map((await loadJobs()).map((j) => [j.key, j]));
-  let failures = 0;
-  for (const { name, load } of sources) {
-    console.log(`\n${name}`);
-    try {
-      const job = await load();
-      const earlier = done.get(job.key);
-      if (earlier && !options.force) {
-        console.log(`  Already done as number ${earlier.id} (${earlier.score}%). Use --force to redo it.`);
-        continue;
-      }
-      const { problem } = precheck(job, resume, options.minScore);
-      if (problem && !options.force) {
-        console.log(`  Skipped before using AI: ${problem}. Use --force to process it anyway.`);
-        continue;
-      }
-      const { tracked, warnings, skipped, closed } = await processJob(job, resume, options);
-      done.set(tracked.key, tracked);
-      console.log(`  ${label(tracked)}: ${tracked.score}% fit`);
-      if (tracked.closes) console.log(closed ? `  Closed on ${tracked.closes}.` : `  Apply by ${tracked.closes}.`);
-      const reason = closed ? 'The job is closed' : `Below ${options.minScore}%`;
-      console.log(skipped ? `  ${reason}, so only the report was saved.` : '  Resume and cover letter written.');
-      if (warnings.length) console.log(`  ${warnings.length} thing(s) to check, listed in report.md.`);
-      console.log(`  Folder: ${tracked.folder}`);
-    } catch (error) {
-      failures++;
-      console.error(`  Failed: ${(error as Error).message}`);
-    }
-  }
-  if (failures) {
-    console.error(`\n${failures} of ${sources.length} job(s) failed.`);
-    process.exitCode = 1;
-  }
-}
-
-/** Read the full descriptions, a few at a time to be gentle on the site. */
-async function readDescriptions(jobs: Job[]): Promise<Job[]> {
-  const result: Job[] = [];
-  for (let i = 0; i < jobs.length; i += 3) {
-    result.push(...(await Promise.all(jobs.slice(i, i + 3).map(withFullDescription))));
-  }
-  return result;
-}
-
 function showInbox(items: InboxItem[], all: boolean): void {
   const hidden = items.filter((i) => i.check.problem);
   const shown = all ? items : items.filter((i) => !i.check.problem);
@@ -136,9 +86,6 @@ function showInbox(items: InboxItem[], all: boolean): void {
   if (hidden.length && !all) console.log(`\n${hidden.length} unsuitable job(s) hidden. Use "inbox --all" to see why.`);
 }
 
-const processItems = (items: InboxItem[], resume: string, options: ProcessOptions) =>
-  run(items.map(({ id, job }) => ({ name: `i${id} ${label(job)}`, load: async () => job })), resume, options);
-
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -147,6 +94,7 @@ async function main() {
       location: { type: 'string' },
       skills: { type: 'string' },
       limit: { type: 'string' },
+      port: { type: 'string' },
       'min-score': { type: 'string' },
       force: { type: 'boolean', default: false },
       all: { type: 'boolean', default: false },
@@ -170,6 +118,11 @@ async function main() {
     const job = await markJob(Number(args[0]), args[1] ?? '');
     return console.log(`Number ${job.id}, ${job.title}, is now "${job.status}".`);
   }
+  if (command === 'web') {
+    const port = wholeNumber(values.port, 4321, '--port', 1024, 65535);
+    await startServer(port);
+    return console.log(`Dashboard: http://127.0.0.1:${port}\nOnly this computer can open it. Press Ctrl+C to stop.`);
+  }
   if (!['files', 'url', 'search', 'inbox', 'pick'].includes(command)) throw new UserError(`Unknown command "${command}".\n\n${HELP}`);
 
   const options = {
@@ -183,34 +136,35 @@ async function main() {
   checkModelConfig();
   if (command === 'search') adzunaKeys(); // Fail before asking questions.
   const resume = await loadResume();
+  const finish = (failures: number) => {
+    if (failures) process.exitCode = 1;
+  };
 
   if (command === 'files') {
     const files = await listJobFiles(args);
-    return run(files.map((f) => ({ name: f, load: () => jobFromFile(f) })), resume, options);
+    return finish(await run(files.map((f) => ({ name: f, load: () => jobFromFile(f) })), resume, options));
   }
   if (command === 'url') {
-    return run(args.map((u) => ({ name: u, load: () => jobFromUrl(u) })), resume, options);
+    return finish(await run(args.map((u) => ({ name: u, load: () => jobFromUrl(u) })), resume, options));
   }
 
   if (command === 'pick') {
-    return processItems(pickItems(await readInbox(resume, options.minScore), args.join(' ')), resume, options);
+    const chosen = pickItems(await readInbox(resume, options.minScore), args.join(' '));
+    return finish(await processItems(chosen, resume, options));
   }
 
-  const found = await searchAdzuna(await askSearch(values));
-  const fresh = await onlyNew(found);
-  console.log(`Found ${found.length} job(s), ${fresh.length} new. Reading and ranking them, without AI...\n`);
-  await addToInbox(await readDescriptions(fresh));
-  const items = await readInbox(resume, options.minScore);
+  const items = await findJobs(await askSearch(values), resume, options.minScore);
+  console.log();
   showInbox(items, values.all);
 
   const suitable = items.filter((i) => !i.check.problem);
-  if (limit) return processItems(suitable.slice(0, limit), resume, options);
+  if (limit) return finish(await processItems(suitable.slice(0, limit), resume, options));
   if (!suitable.length) return;
   if (!process.stdin.isTTY) return console.log('\nTo write documents, run: npx tsx index.ts pick <number...>');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await rl.question('\nWhich jobs should get documents? (for example: i3 i5, or Enter for none): ');
   rl.close();
-  if (answer.trim()) await processItems(pickItems(items, answer), resume, options);
+  if (answer.trim()) finish(await processItems(pickItems(items, answer), resume, options));
 }
 
 main().catch((error: Error & { code?: string }) => {

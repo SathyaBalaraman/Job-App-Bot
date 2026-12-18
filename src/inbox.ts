@@ -8,6 +8,8 @@ import type { Job } from './types.js';
 interface Saved {
   id: number;
   job: Job;
+  /** The user is not interested. Kept so a later search doesn't bring the job back. */
+  dismissed?: boolean;
 }
 export type InboxItem = Saved & { check: Precheck };
 
@@ -41,20 +43,31 @@ export async function onlyNew(jobs: Job[]): Promise<Job[]> {
   });
 }
 
-export async function addToInbox(jobs: Job[]): Promise<void> {
-  const saved = await load();
-  let id = Math.max(0, ...saved.map((s) => s.id));
-  saved.push(...jobs.map((job) => ({ id: ++id, job })));
+async function save(saved: Saved[]): Promise<void> {
   await fs.mkdir(OUTPUT_DIR, { recursive: true });
   await fs.writeFile(`${file}.tmp`, JSON.stringify(saved, null, 2));
   await fs.rename(`${file}.tmp`, file);
+}
+
+export async function addToInbox(jobs: Job[]): Promise<void> {
+  const saved = await load();
+  let id = Math.max(0, ...saved.map((s) => s.id));
+  await save([...saved, ...jobs.map((job) => ({ id: ++id, job }))]);
+}
+
+export async function dismiss(id: number): Promise<void> {
+  const saved = await load();
+  const item = saved.find((s) => s.id === id);
+  if (!item) throw new UserError(`There is no waiting job ${id}.`);
+  item.dismissed = true;
+  await save(saved);
 }
 
 /** Waiting jobs, best match first. Checks run again each time, so jobs that have closed since are noticed. */
 export async function readInbox(resume: string, minScore: number): Promise<InboxItem[]> {
   const done = new Set((await loadJobs()).map((j) => j.key));
   return (await load())
-    .filter((s) => !done.has(s.job.key))
+    .filter((s) => !s.dismissed && !done.has(s.job.key))
     .map((s) => ({ ...s, check: precheck(s.job, resume, minScore) }))
     .sort((a, b) => b.check.rank - a.check.rank || a.id - b.id);
 }

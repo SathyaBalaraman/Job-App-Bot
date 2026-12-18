@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Job desk</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Job desk</h1>
+    <p id="model"></p>
+  </div>
+  <form id="search">
+    <label>Role <input id="role" name="role" required placeholder="react native developer" autocomplete="off"></label>
+    <label>Location <input id="location" name="location" placeholder="City, remote, or all of India" autocomplete="off"></label>
+    <label>Skills <input id="skills" name="skills" placeholder="Optional, separated by commas" autocomplete="off"></label>
+    <button>Find jobs</button>
+  </form>
+</header>
+
+<section id="funnel" aria-label="Your progress"></section>
+<div id="problems" role="alert"></div>
+
+<section id="activity" aria-live="polite" hidden>
+  <h2 id="task"></h2>
+  <pre id="log"></pre>
+</section>
+
+<nav>
+  <button id="tab-inbox" aria-controls="inbox"></button>
+  <button id="tab-jobs" aria-controls="jobs"></button>
+  <button id="add-open" class="plain">Add a job</button>
+</nav>
+
+<main>
+  <section id="inbox">
+    <div class="tools">
+      <p id="inbox-note"></p>
+      <label class="check"><input type="checkbox" id="show-hidden"> <span id="hidden-label"></span></label>
+    </div>
+    <ul id="inbox-list"></ul>
+  </section>
+  <section id="jobs" hidden>
+    <ul id="jobs-list"></ul>
+  </section>
+</main>
+
+<div id="pick" hidden>
+  <p id="pick-text"></p>
+  <button id="pick-clear" class="plain">Clear</button>
+  <button id="pick-go">Write documents</button>
+</div>
+
+<dialog id="details" aria-labelledby="details-title">
+  <div class="dialog-head">
+    <div><h2 id="details-title"></h2><p id="details-sub"></p></div>
+    <button id="details-close" class="plain">Close</button>
+  </div>
+  <div id="details-links"></div>
+  <div id="details-tabs"></div>
+  <div id="details-body"></div>
+</dialog>
+
+<dialog id="add" aria-labelledby="add-title">
+  <form id="add-form">
+    <div class="dialog-head"><h2 id="add-title">Add a job</h2><button type="button" id="add-close" class="plain">Close</button></div>
+    <p>Paste a link. If the site needs a login, such as LinkedIn, paste the description too.</p>
+    <label>Link <input id="add-url" name="url" type="url" placeholder="https://"></label>
+    <label>Description <textarea id="add-text" name="text" rows="9"></textarea></label>
+    <div class="pair">
+      <label>Title <input id="add-job-title" name="title" autocomplete="off"></label>
+      <label>Company <input id="add-company" name="company" autocomplete="off"></label>
+    </div>
+    <p id="add-error" role="alert"></p>
+    <button>Add to found jobs</button>
+  </form>
+</dialog>
+</body>
+</html>

@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { UserError } from './config.js';
+import { say } from './log.js';
 
 const MAX_ATTEMPTS = 4;
 const OLLAMA_ATTEMPTS = 2;
@@ -42,8 +43,8 @@ export async function generateJson<T extends z.ZodType>(schema: T, prompt: strin
     } catch (error) {
       if (!(error instanceof GeminiUnavailable) || !env('OLLAMA_MODEL')) throw error;
       useOllama = true;
-      console.log(`  ${error.message}`);
-      console.log(`  Switching to ${currentModel()} on this computer. This can take several minutes per job.`);
+      say(`  ${error.message}`);
+      say(`  Switching to ${currentModel()} on this computer. This can take several minutes per job.`);
     }
   }
   return askOllama(schema, prompt);
