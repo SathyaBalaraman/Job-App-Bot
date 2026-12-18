@@ -27,6 +27,7 @@ export interface Posting {
   title?: string;
   company?: string;
   location?: string;
+  closes?: string;
   description: string;
 }
 
@@ -54,6 +55,8 @@ export function extractJobPosting(html: string): Posting | undefined {
     if (typeof posting.title === 'string') result.title = posting.title;
     if (typeof company === 'string') result.company = company;
     if (typeof location === 'string') result.location = location;
+    const closes = String(posting.validThrough ?? '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    if (closes) result.closes = closes;
     return result;
   }
   return undefined;

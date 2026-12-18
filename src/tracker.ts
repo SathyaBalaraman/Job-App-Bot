@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { OUTPUT_DIR, UserError } from './config.js';
 
-export const STATUSES = ['ready', 'skipped', 'applied', 'interview', 'offer', 'rejected'] as const;
+export const STATUSES = ['ready', 'skipped', 'closed', 'applied', 'interview', 'offer', 'rejected'] as const;
 export type Status = (typeof STATUSES)[number];
 
 export interface TrackedJob {
@@ -14,6 +14,7 @@ export interface TrackedJob {
   status: Status;
   date: string;
   folder: string;
+  closes?: string;
   url?: string;
 }
 
@@ -48,7 +49,7 @@ export async function trackJob(entry: Omit<TrackedJob, 'id'>): Promise<TrackedJo
   const existing = jobs[index];
   const id = existing?.id ?? Math.max(0, ...jobs.map((j) => j.id)) + 1;
   // Running a job again must not undo progress such as "applied".
-  const progressed = existing && existing.status !== 'ready' && existing.status !== 'skipped';
+  const progressed = existing && !['ready', 'skipped', 'closed'].includes(existing.status);
   const job: TrackedJob = { ...entry, id, status: progressed ? existing.status : entry.status };
   if (existing) jobs[index] = job;
   else jobs.push(job);

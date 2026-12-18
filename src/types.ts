@@ -6,6 +6,8 @@ export interface Job {
   company?: string;
   location?: string;
   url?: string;
+  /** Last day to apply, as YYYY-MM-DD. */
+  closes?: string;
   /** True when only a shortened description was available. */
   partial?: boolean;
 }

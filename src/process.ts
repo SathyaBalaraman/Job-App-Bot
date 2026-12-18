@@ -3,6 +3,7 @@ import path from 'node:path';
 import { analyzeJob, fitScore, type Analysis } from './analyze.js';
 import { OUTPUT_DIR, UserError } from './config.js';
 import { currentModel } from './llm.js';
+import { closingDate, today } from './precheck.js';
 import { shortHash } from './sources.js';
 import { checkAgainstResume, writeDocuments } from './tailor.js';
 import { trackJob, type TrackedJob } from './tracker.js';
@@ -18,7 +19,7 @@ export interface ProcessOptions {
 const slug = (text: string) =>
   text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 50).replace(/^-+|-+$/g, '');
 
-function report(job: Job, analysis: Analysis, score: number, warnings: string[], skipped: boolean): string {
+function report(job: Job, analysis: Analysis, score: number, warnings: string[], skipped: boolean, closed: boolean): string {
   const section = (title: string, status: string) => {
     const items = analysis.requirements.filter((r) => r.status === status);
     if (!items.length) return [];
@@ -30,12 +31,13 @@ function report(job: Job, analysis: Analysis, score: number, warnings: string[],
     '',
     `**Fit score: ${score}%**`,
     '',
+    ...(job.closes ? [closed ? `**Closed on ${job.closes}.**` : `**Apply by ${job.closes}.**`, ''] : []),
     ...(job.location ? [`Location: ${job.location}`, ''] : []),
     ...(job.url ? [`Link: ${job.url}`, ''] : []),
     ...(job.partial
       ? ['Only a shortened description was available, so the score is rough. Read the full one at the link before applying.', '']
       : []),
-    ...(skipped ? ['No resume or cover letter was written because the score is below your minimum.', ''] : []),
+    ...(skipped ? ['No resume or cover letter was written because ' + (closed ? 'the job is closed.' : 'the score is below your minimum.'), ''] : []),
     analysis.advice,
     '',
     `Written with ${currentModel()}.`,
@@ -49,11 +51,13 @@ function report(job: Job, analysis: Analysis, score: number, warnings: string[],
 }
 
 export async function processJob(
-  job: Job,
+  source: Job,
   resume: string,
   options: ProcessOptions,
-): Promise<{ tracked: TrackedJob; warnings: string[]; skipped: boolean }> {
-  const found = await analyzeJob(job, resume);
+): Promise<{ tracked: TrackedJob; warnings: string[]; skipped: boolean; closed: boolean }> {
+  const found = await analyzeJob(source, resume);
+  const closes = closingDate(source.description) ?? source.closes ?? found.closingDate.match(/^\d{4}-\d{2}-\d{2}$/)?.[0];
+  const job: Job = closes ? { ...source, closes } : source;
   if (!found.isJobPosting) {
     throw new UserError(
       'This text is not a job description. If it came from a link, the site may need a login; paste the text into a file instead.',
@@ -65,16 +69,17 @@ export async function processJob(
     throw new UserError('The description names no skills or requirements to compare with your resume.');
   }
 
-  const skipped = score < options.minScore && !options.force;
+  const closed = closes !== undefined && closes < today();
+  const skipped = (closed || score < options.minScore) && !options.force;
   const files: Record<string, string | Buffer> = { 'job.txt': job.description };
   let warnings: string[] = [];
   if (!skipped) {
-    const checked = checkAgainstResume(await writeDocuments(job, analysis, resume), resume);
+    const checked = checkAgainstResume(await writeDocuments(job, analysis, resume), resume, analysis.title);
     warnings = checked.warnings;
     files['resume.docx'] = await resumeDocx(checked.docs);
     files['cover-letter.docx'] = await coverLetterDocx(checked.docs, analysis.title, analysis.company, new Date());
   }
-  files['report.md'] = report(job, analysis, score, warnings, skipped);
+  files['report.md'] = report(job, analysis, score, warnings, skipped, closed);
 
   // The hash keeps two jobs with the same title and company apart.
   const name = slug(`${analysis.company} ${analysis.title}`) || 'job';
@@ -97,10 +102,11 @@ export async function processJob(
     title: analysis.title || 'Untitled job',
     company: analysis.company,
     score,
-    status: skipped ? 'skipped' : 'ready',
-    date: new Date().toISOString().slice(0, 10),
+    status: closed ? 'closed' : skipped ? 'skipped' : 'ready',
+    date: today(),
     folder,
+    ...(closes ? { closes } : {}),
     ...(job.url ? { url: job.url } : {}),
   });
-  return { tracked, warnings, skipped };
+  return { tracked, warnings, skipped, closed };
 }

@@ -20,17 +20,21 @@ npx tsx index.ts files                 # job.txt and every .txt file in jobs/
 npx tsx index.ts files jobs/acme.txt   # one file
 npx tsx index.ts url https://...       # a job page
 npx tsx index.ts search                # asks for role, location and skills (India)
+npx tsx index.ts inbox                 # found jobs still waiting, best match first
+npx tsx index.ts pick i3 i5            # write documents for the jobs you choose
 npx tsx index.ts list                  # everything processed so far
 npx tsx index.ts mark 3 applied        # update a job's status
 ```
 
-Options: `--limit 10`, `--min-score 70`, `--force` (redo a job and write documents whatever the score). Search questions can be answered up front with `--role`, `--location` and `--skills "dart, react"`.
+Options: `--limit 3` (with search: process the best 3 without asking), `--all` (with inbox: show hidden jobs too), `--min-score 70`, `--force` (process finished, closed or low-scoring jobs anyway). Search questions can be answered up front with `--role`, `--location` and `--skills "dart, react"`.
 
 Each job gets a folder in `output/` with `report.md`, `job.txt`, and, when the score is 60% or more, `resume.docx` and `cover-letter.docx`.
 
 ## Good to know
 
-- **Score:** the share of requirements your resume covers. Mandatory ones count three times as much as preferred ones.
+- **Score:** the share of requirements your resume covers. Mandatory ones count three times as much as preferred ones. Too few years of experience limits the score: 2 years for a job that requires 4 gives at most 50%.
+- **Checks before AI:** plain code removes duplicates, hides closed jobs and jobs asking for far more years than you have, and ranks the rest by matching skills. Years come from your resume ("2+ years of experience") or `YEARS_EXPERIENCE` in `.env`. The ranking is only a rough guide.
+- **Closing dates:** shown when the job states one. Closed jobs get a report but no documents.
 - **Invented facts:** skills not found in your resume are removed. Changed names, dates and numbers are listed under "Check before sending" in the report. Other wording is not checked, so read both documents before sending.
 - **Ollama backup:** used only after four failed Gemini attempts, then for the rest of that run. It is slower and a small model makes more mistakes, so read its documents more carefully. The report says which model wrote them.
 - **Links:** sites that need a login, such as LinkedIn, often can't be read. Paste the text into a file instead.

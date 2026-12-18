@@ -33,14 +33,21 @@ export async function jobFromFile(file: string): Promise<Job> {
 
 // ---------- Job page URL ----------
 
-async function fetchPage(url: string): Promise<string> {
+async function fetchPage(url: string): Promise<{ html: string; finalUrl: string }> {
   const response = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; JobAppBot/1.0)', Accept: 'text/html' },
     signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) throw new Error(`the site answered with status ${response.status}`);
   if (!response.headers.get('content-type')?.includes('html')) throw new Error('the link is not a web page');
-  return response.text();
+  return { html: await response.text(), finalUrl: response.url };
+}
+
+/** Job data from a page. Adzuna's own pages carry the listing's expiry date, which is not the employer's deadline. */
+export function readPosting(html: string, pageUrl: string): Posting | undefined {
+  const posting = extractJobPosting(html);
+  if (posting && /(^|\.)adzuna\./.test(new URL(pageUrl).hostname)) delete posting.closes;
+  return posting;
 }
 
 export async function jobFromUrl(url: string): Promise<Job> {
@@ -48,13 +55,13 @@ export async function jobFromUrl(url: string): Promise<Job> {
     throw new UserError(`"${url}" is not a web address. It should start with https://`);
   }
   const advice = 'Copy the description into a .txt file in the jobs folder instead.';
-  let html: string;
+  let page: { html: string; finalUrl: string };
   try {
-    html = await fetchPage(url);
+    page = await fetchPage(url);
   } catch (error) {
     throw new UserError(`Could not read the page: ${(error as Error).message}. ${advice}`);
   }
-  const posting: Posting = extractJobPosting(html) ?? { description: htmlToText(html) };
+  const posting: Posting = readPosting(page.html, page.finalUrl) ?? { description: htmlToText(page.html) };
   if (posting.description.length < MIN_DESCRIPTION) {
     throw new UserError(`The page shows almost no text without a login or a browser. ${advice}`);
   }
@@ -133,11 +140,15 @@ export function matchesSnippet(pageText: string, snippet: string): boolean {
 export async function withFullDescription(job: Job): Promise<Job> {
   if (!job.partial || !job.url) return job;
   try {
-    const html = await fetchPage(job.url);
-    const text = [extractJobPosting(html)?.description, htmlToText(html)].find(
+    const { html, finalUrl } = await fetchPage(job.url);
+    const posting = readPosting(html, finalUrl);
+    const text = [posting?.description, htmlToText(html)].find(
       (t) => t && t.length > job.description.length && matchesSnippet(t, job.description),
     );
-    if (text) return { ...job, description: text.slice(0, MAX_DESCRIPTION), partial: false };
+    if (text) {
+      const closes = text === posting?.description && posting.closes ? { closes: posting.closes } : {};
+      return { ...job, ...closes, description: text.slice(0, MAX_DESCRIPTION), partial: false };
+    }
   } catch {
     // Expected on sites that block automated reads.
   }

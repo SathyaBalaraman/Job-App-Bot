@@ -33,12 +33,17 @@ const req = (status: 'met' | 'partial' | 'missing' | 'unknown', mandatory: boole
   evidence: '',
   status,
   mandatory,
+  yearsRequired: 0,
+  yearsHeld: 0,
 });
 
 test('score weighs mandatory requirements and ignores unknown ones', () => {
   assert.equal(fitScore([req('met', true), req('missing', false)]), 75);
   assert.equal(fitScore([req('partial', true), req('unknown', true)]), 50);
   assert.equal(fitScore([req('unknown', true)]), undefined);
+  const years = { ...req('partial', true), yearsRequired: 4, yearsHeld: 2 };
+  assert.equal(fitScore([...Array(9).fill(req('met', true)), years]), 50);
+  assert.equal(fitScore([req('met', true), { ...years, mandatory: false }]), 88);
 });
 
 test('invented skills are removed and invented numbers are reported', () => {
@@ -73,10 +78,11 @@ test('learning skills, glued labels, cut titles and big claims are caught', () =
     { group: 'Learning', items: ['React.js', 'Java'] },
   ]);
   const all = warnings.join('\n');
-  for (const part of [/Removed skill "Mobile Flutter"/, /left out: Redux/, /left out: Python/, /leaves out part/, /"owned" is accurate/]) {
+  for (const part of [/Removed skill "Mobile Flutter"/, /left out: Redux/, /left out: Python/, /"owned" is accurate/]) {
     assert.match(all, part);
   }
-  assert.equal(warnings.length, 5, all);
+  assert.equal(checked.experience[0]!.heading, 'App Developer (from May 2023) | App Intern (2022 - May 2023)');
+  assert.equal(warnings.length, 4, all);
 });
 
 test('layout slips and letter claims about skills still being learned are corrected', () => {
@@ -98,7 +104,8 @@ test('layout slips and letter claims about skills still being learned are correc
   assert.equal(checked.experience[0]!.organization, 'Acme Labs');
   assert.ok(checked.contact.includes('github.com/asha'));
   assert.deepEqual(checked.other, []);
-  assert.equal(warnings.length, 1, warnings.join('\n'));
+  assert.match(warnings.join('\n'), /letter is short/);
+  assert.equal(warnings.length, 2, warnings.join('\n'));
 });
 
 test('promises and stray lines are removed, and lost figures are reported', () => {
@@ -115,7 +122,37 @@ test('promises and stray lines are removed, and lost figures are reported', () =
   assert.deepEqual(checked.other, []);
   assert.deepEqual(checked.coverLetter, ['I build Flutter apps.']);
   assert.match(warnings.join('\n'), /Left out "1,000\+"/);
-  assert.equal(warnings.length, 3, warnings.join('\n'));
+  assert.equal(warnings.length, 4, warnings.join('\n'));
+});
+
+test('split promotions and weakened bullets are restored, and weaknesses leave the letter', () => {
+  const source = `${resume}
+Junior Engineer (from May 2025) | Engineering Intern (Aug 2024 – May 2025)
+- Owned 4 of the 8 modules in the migration; tested my changes against a local database.
+- Won a prize for 12 apps.`;
+  const job = { organization: 'Acme Labs', bullets: ['Code reviews.'] };
+  const { docs: checked, warnings } = checkAgainstResume(
+    {
+      ...docs,
+      skills: [],
+      experience: [
+        { ...job, heading: 'Junior Engineer (from May 2025)', dates: 'Aug 2024 – Oct 2026' },
+        { ...job, heading: 'Engineering Intern', dates: 'Aug 2024 – May 2025' },
+      ],
+      projects: [
+        { heading: 'Migration', organization: '', dates: '', bullets: ['Tested my changes against a local database.'] },
+      ],
+      coverLetter: ['I build Flutter apps. While I have not used Expo, I am keen to learn it.'],
+    },
+    source,
+    'Senior Developer',
+  );
+  assert.equal(checked.experience.length, 1);
+  assert.equal(checked.experience[0]!.dates, 'Aug 2024 – Oct 2026');
+  assert.match(checked.experience[0]!.heading, /Junior Engineer .* Engineering Intern/);
+  assert.match(checked.projects[0]!.bullets[0]!, /^Owned 4 of the 8 modules/);
+  assert.deepEqual(checked.coverLetter, ['I build Flutter apps.']);
+  assert.match(warnings.join('\n'), /Left out this line of your resume: "Won a prize/);
 });
 
 test('job data is read from a page, including escaped descriptions', () => {
