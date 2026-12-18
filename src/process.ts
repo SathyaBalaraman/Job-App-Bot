@@ -1,0 +1,103 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { analyzeJob, fitScore, type Analysis } from './analyze.js';
+import { OUTPUT_DIR, UserError } from './config.js';
+import { shortHash } from './sources.js';
+import { checkAgainstResume, writeDocuments } from './tailor.js';
+import { trackJob, type TrackedJob } from './tracker.js';
+import type { Job } from './types.js';
+import { coverLetterDocx, resumeDocx } from './word.js';
+
+export interface ProcessOptions {
+  minScore: number;
+  /** Redo finished jobs, and write documents even when the score is too low. */
+  force: boolean;
+}
+
+const slug = (text: string) =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 50).replace(/^-+|-+$/g, '');
+
+function report(job: Job, analysis: Analysis, score: number, warnings: string[], skipped: boolean): string {
+  const section = (title: string, status: string) => {
+    const items = analysis.requirements.filter((r) => r.status === status);
+    if (!items.length) return [];
+    const lines = items.map((r) => `- **${r.requirement}**${r.mandatory ? ' (mandatory)' : ''}: ${r.evidence}`);
+    return [`## ${title}`, '', ...lines, ''];
+  };
+  return [
+    `# ${analysis.title || 'Untitled job'}${analysis.company ? ` at ${analysis.company}` : ''}`,
+    '',
+    `**Fit score: ${score}%**`,
+    '',
+    ...(job.location ? [`Location: ${job.location}`, ''] : []),
+    ...(job.url ? [`Link: ${job.url}`, ''] : []),
+    ...(job.partial
+      ? ['Only a shortened description was available, so the score is rough. Read the full one at the link before applying.', '']
+      : []),
+    ...(skipped ? ['No resume or cover letter was written because the score is below your minimum.', ''] : []),
+    analysis.advice,
+    '',
+    ...(warnings.length ? ['## Check before sending', '', ...warnings.map((w) => `- ${w}`), ''] : []),
+    ...section('Missing', 'missing'),
+    ...section('Partly covered', 'partial'),
+    ...section('Confirm yourself', 'unknown'),
+    ...section('Covered', 'met'),
+  ].join('\n');
+}
+
+export async function processJob(
+  job: Job,
+  resume: string,
+  options: ProcessOptions,
+): Promise<{ tracked: TrackedJob; warnings: string[]; skipped: boolean }> {
+  const found = await analyzeJob(job, resume);
+  if (!found.isJobPosting) {
+    throw new UserError(
+      'This text is not a job description. If it came from a link, the site may need a login; paste the text into a file instead.',
+    );
+  }
+  const analysis = { ...found, title: job.title || found.title, company: job.company || found.company };
+  const score = fitScore(analysis.requirements);
+  if (score === undefined) {
+    throw new UserError('The description names no skills or requirements to compare with your resume.');
+  }
+
+  const skipped = score < options.minScore && !options.force;
+  const files: Record<string, string | Buffer> = { 'job.txt': job.description };
+  let warnings: string[] = [];
+  if (!skipped) {
+    const checked = checkAgainstResume(await writeDocuments(job, analysis, resume), resume);
+    warnings = checked.warnings;
+    files['resume.docx'] = await resumeDocx(checked.docs);
+    files['cover-letter.docx'] = await coverLetterDocx(checked.docs, analysis.title, analysis.company, new Date());
+  }
+  files['report.md'] = report(job, analysis, score, warnings, skipped);
+
+  // The hash keeps two jobs with the same title and company apart.
+  const name = slug(`${analysis.company} ${analysis.title}`) || 'job';
+  const folder = path.join(OUTPUT_DIR, `${name}-${shortHash(job.key).slice(0, 6)}`);
+  await fs.mkdir(folder, { recursive: true });
+  for (const [file, content] of Object.entries(files)) {
+    const target = path.join(folder, file);
+    try {
+      await fs.writeFile(target, content);
+    } catch (error) {
+      if (['EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+        throw new UserError(`${target} is open in another program. Close it and run again.`);
+      }
+      throw error;
+    }
+  }
+
+  const tracked = await trackJob({
+    key: job.key,
+    title: analysis.title || 'Untitled job',
+    company: analysis.company,
+    score,
+    status: skipped ? 'skipped' : 'ready',
+    date: new Date().toISOString().slice(0, 10),
+    folder,
+    ...(job.url ? { url: job.url } : {}),
+  });
+  return { tracked, warnings, skipped };
+}
