@@ -4,6 +4,7 @@ import path from 'node:path';
 import mammoth from 'mammoth';
 import { z } from 'zod';
 import { findJobs, label, processItems } from './app.js';
+import { companySite, loadCompanies } from './boards.js';
 import { DEFAULT_MIN_SCORE, OUTPUT_DIR, UserError } from './config.js';
 import { daysBetween, dueFollowUps, followUpMessage, followUpOn } from './followup.js';
 import { addToInbox, dismiss, onlyNew, pickItems, readInbox } from './inbox.js';
@@ -72,6 +73,7 @@ async function state() {
   };
   const inbox = await readInbox(resume.text, DEFAULT_MIN_SCORE);
   const jobs = await loadJobs();
+  const companies = await loadCompanies();
   return {
     problems: {
       resume: resume.problem,
@@ -93,6 +95,7 @@ async function state() {
       company: job.company,
       location: job.location,
       url: job.url,
+      site: companySite(job, companies),
       partial: job.partial,
       direct: /^(greenhouse|lever):/.test(job.key),
       description: job.description,
@@ -100,7 +103,7 @@ async function state() {
     })),
     jobs: jobs.map((tracked) => {
       const { key: _key, folder: _folder, ...job } = tracked;
-      return { ...job, followUpOn: followUpOn(tracked) };
+      return { ...job, site: companySite(tracked, companies), followUpOn: followUpOn(tracked) };
     }),
     followUps: dueFollowUps(jobs, today()).map((job) => ({
       id: job.id,

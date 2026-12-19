@@ -113,6 +113,7 @@ Each job gets a folder in `output/` with `report.md`, `job.txt`, and, when the s
 - **Ollama backup:** used only after four failed Gemini attempts, then for the rest of that run. It is slower and a small model makes more mistakes, so read its documents more carefully. The report says which model wrote them.
 - **Links:** sites that need a login, such as LinkedIn, often can't be read. Paste the text into a file instead.
 - **Company job boards:** search also reads the public Greenhouse and Lever boards of the companies in `companies.json`, for jobs in India. These have full descriptions and lead straight to the employer. Companies you add are saved in `output/`, outside git.
+- **Applying on the company's site:** jobs from company boards open on the employer's own page. Adzuna doesn't share the employer's link, so for its jobs the dashboard offers the company's careers page when it is in `companies.json`, or else a Google search for the job.
 - **Adzuna:** it shortens descriptions. The bot tries to read the full page, and the report says when it could not.
 - **Privacy:** your resume text is sent to the Gemini API, unless Ollama answers, which runs on your own computer. On Gemini's free plan, Google may use what you send to improve its products. Searches send only the role, location and skills, or skill names from your resume when you leave role and skills empty. Git ignores `.env`, `output/`, `job.txt`, `jobs/` and all Word and PDF files, so `git add .` does not publish them.
 

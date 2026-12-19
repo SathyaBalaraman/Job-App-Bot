@@ -27,7 +27,7 @@
   {"name":"HighRadius","board":"greenhouse","id":"highradius"},
   {"name":"InMobi","board":"greenhouse","id":"inmobi"},
   {"name":"JumpCloud","board":"lever","id":"jumpcloud"},
-  {"name":"Level AI","board":"lever","id":"levelai"},
+  {"name":"Level AI","board":"lever","id":"levelai","careers":"https://thelevel.ai/careers","jobPages":false},
   {"name":"Meesho","board":"lever","id":"meesho"},
   {"name":"Mindtickle","board":"lever","id":"mindtickle"},
   {"name":"MongoDB","board":"greenhouse","id":"mongodb"},
@@ -53,7 +53,7 @@
   {"name":"Truecaller","board":"greenhouse","id":"truecaller"},
   {"name":"Turing","board":"greenhouse","id":"turing"},
   {"name":"Twilio","board":"greenhouse","id":"twilio"},
-  {"name":"Veeva","board":"lever","id":"veeva"},
+  {"name":"Veeva","board":"lever","id":"veeva","careers":"https://careers.veeva.com/"},
   {"name":"Zeta","board":"lever","id":"zeta"},
   {"name":"Zscaler","board":"greenhouse","id":"zscaler"}
 ]

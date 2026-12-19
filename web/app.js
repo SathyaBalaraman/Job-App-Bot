@@ -238,7 +238,7 @@ function prose(text) {
   const inline = (line) => line.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? el('strong', { textContent: part }) : part));
   const out = [];
   for (const line of text.split('\n').map((l) => l.trim())) {
-    if (!line || /^# |^Link: /.test(line)) continue;
+    if (!line || /^# |^(Link|Company site): /.test(line)) continue;
     const bullet = line.match(/^[-•*·]\s+(.*)/)?.[1];
     if (bullet) {
       if (out.at(-1)?.tagName !== 'UL') out.push(el('ul'));
@@ -277,9 +277,14 @@ const panelHead = (item, ...actions) => [
   ),
   el('div', { className: 'actions' }, actions),
 ];
-const pageLink = (url) =>
-  isLink(url) &&
-  el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open job page', className: 'button outline' });
+const outLink = (url, textContent) =>
+  isLink(url) && el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent, className: 'button outline' });
+const SITE = { careers: 'Company careers page', search: 'Find on company site' };
+/** Links to the job page and, when that isn't the employer's own page, to the employer. */
+const pageLinks = ({ url, site }) =>
+  site?.kind === 'direct'
+    ? [outLink(site.url, 'Apply on company site')]
+    : [outLink(site?.url, SITE[site?.kind]), outLink(url, /^https?:\/\/([\w-]+\.)*adzuna\./.test(url ?? '') ? 'Open on Adzuna' : 'Open job page')];
 
 function foundPanel(item) {
   const { has, lacks, problem: reason } = item.check;
@@ -292,7 +297,7 @@ function foundPanel(item) {
     ...panelHead(
       item,
       write,
-      pageLink(item.url),
+      ...pageLinks(item),
       button('Not for me', () => act(() => api('/api/dismiss', { id: item.id })), 'quiet'),
     ),
     reason && el('p', { className: 'reason', textContent: `Probably not suitable: ${reason}.` }),
@@ -369,7 +374,7 @@ async function trackedPanel(job) {
     }),
   );
   return [
-    ...panelHead(job, ...downloads, pageLink(job.url)),
+    ...panelHead(job, ...downloads, ...pageLinks(job)),
     el(
       'div',
       { className: 'progress' },

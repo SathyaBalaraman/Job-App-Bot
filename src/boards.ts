@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { OUTPUT_DIR, UserError } from './config.js';
 import { htmlToText } from './html.js';
 import { say } from './log.js';
-import { isSkill } from './precheck.js';
+import { isSkill, plain } from './precheck.js';
 import type { SearchQuery } from './sources.js';
 import type { Job } from './types.js';
 
@@ -14,6 +14,10 @@ const CompanySchema = z.object({
   name: z.string(),
   board: z.enum(['greenhouse', 'lever']),
   id: z.string().regex(/^[\w-]+$/),
+  /** The careers page, when the board has no public list of its own. */
+  careers: z.url({ protocol: /^https$/ }).optional(),
+  /** False when the board's pages for single jobs don't open either. */
+  jobPages: z.boolean().optional(),
 });
 export type Company = z.infer<typeof CompanySchema>;
 
@@ -68,6 +72,31 @@ export async function addCompany(link: string): Promise<{ company: Company; jobs
   return { company, jobs: jobs.length };
 }
 
+/**
+ * Where to apply with the employer itself.
+ * direct: the job's own page. careers: the company's job list. search: a web search, because the site isn't known.
+ */
+export interface CompanySite {
+  kind: 'direct' | 'careers' | 'search';
+  url: string;
+}
+
+export function companySite(
+  job: { key: string; title?: string; company?: string; url?: string },
+  companies: Company[],
+): CompanySite | undefined {
+  if (/^(greenhouse|lever):/.test(job.key) && job.url) return { kind: 'direct', url: job.url };
+  const name = plain(job.company);
+  if (!name) return undefined;
+  const known = companies.find((c) => plain(c.name) === name);
+  if (known) {
+    const host = known.board === 'greenhouse' ? 'boards.greenhouse.io' : 'jobs.lever.co';
+    return { kind: 'careers', url: known.careers ?? `https://${host}/${known.id}` };
+  }
+  const words = [job.company, job.title, 'careers'].filter(Boolean).join(' ');
+  return { kind: 'search', url: `https://www.google.com/search?${new URLSearchParams({ q: words })}` };
+}
+
 // ---------- Reading the boards ----------
 
 interface GreenhouseJob {
@@ -120,7 +149,7 @@ export const fromLever = (data: LeverJob[], company: Company): Listed[] =>
       title: job.text.trim(),
       company: company.name,
       location: [location, ...extra.filter((e) => e && !location.includes(e))].filter(Boolean).join(', '),
-      url: job.hostedUrl,
+      url: company.jobPages === false && company.careers ? company.careers : job.hostedUrl,
       describe: () =>
         [
           job.descriptionPlain,

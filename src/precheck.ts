@@ -135,13 +135,15 @@ export function precheck(job: Job, resume: string, minScore: number): Precheck {
   return result;
 }
 
+/** A name without "Pvt Ltd", spaces or punctuation, to compare companies and titles. */
+export const plain = (text = '') =>
+  text
+    .toLowerCase()
+    .replace(/\b(inc|ltd|limited|pvt|private|llp|llc|corp|corporation|co)\b\.?/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+
 /** The same job is often listed twice with small differences in the company name. */
 export function sameJobKey(job: { title?: string; company?: string }): string | undefined {
-  const plain = (text = '') =>
-    text
-      .toLowerCase()
-      .replace(/\b(inc|ltd|limited|pvt|private|llp|llc|corp|corporation|co)\b\.?/g, '')
-      .replace(/[^\p{L}\p{N}]+/gu, '');
   const [title, company] = [plain(job.title), plain(job.company)];
   return title && company ? `${title}|${company}` : undefined;
 }

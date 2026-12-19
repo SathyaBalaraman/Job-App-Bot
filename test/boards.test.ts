@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { companyFromLink, fromGreenhouse, fromLever, loadCompanies, matchesLocation, matchesRole, namesSkill } from '../src/boards.js';
+import { companyFromLink, companySite, fromGreenhouse, fromLever, loadCompanies, matchesLocation, matchesRole, namesSkill } from '../src/boards.js';
 
 test('Greenhouse jobs are read, with decoded text and the employer deadline', () => {
   const [job] = fromGreenhouse(
@@ -70,6 +70,17 @@ test('skills are found as whole words, and empty fields match everything', () =>
   assert.ok(!namesSkill('Digital team, curiosity', ['git', 'ios']));
   assert.ok(namesSkill('Anything', []));
   assert.ok(matchesRole('', 'Accountant', () => ''));
+});
+
+test('the employer link is the job page, the careers page, or a search', () => {
+  const companies = [{ name: 'Acme', board: 'lever' as const, id: 'acme' }];
+  const url = 'https://www.adzuna.in/details/1';
+  assert.deepEqual(companySite({ key: 'lever:acme:1', url: 'https://jobs.lever.co/acme/1' }, []), { kind: 'direct', url: 'https://jobs.lever.co/acme/1' });
+  assert.deepEqual(companySite({ key: 'adzuna:1', url, company: 'ACME Pvt. Ltd.' }, companies), { kind: 'careers', url: 'https://jobs.lever.co/acme' });
+  const search = companySite({ key: 'adzuna:1', url, company: 'A & B', title: 'C# Dev' }, companies)!;
+  assert.equal(search.kind, 'search');
+  assert.equal(new URL(search.url).searchParams.get('q'), 'A & B C# Dev careers');
+  assert.equal(companySite({ key: 'adzuna:1', url }, companies), undefined);
 });
 
 test('companies are recognised from links, and the starter list is valid', async () => {

@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { analyzeJob, fitScore, type Analysis } from './analyze.js';
+import { companySite, loadCompanies, type CompanySite } from './boards.js';
 import { OUTPUT_DIR, UserError } from './config.js';
 import { currentModel } from './llm.js';
 import { closingDate, today } from './precheck.js';
@@ -19,7 +20,15 @@ export interface ProcessOptions {
 const slug = (text: string) =>
   text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 50).replace(/^-+|-+$/g, '');
 
-function report(job: Job, analysis: Analysis, score: number, warnings: string[], skipped: boolean, closed: boolean): string {
+function report(
+  job: Job,
+  analysis: Analysis,
+  score: number,
+  warnings: string[],
+  skipped: boolean,
+  closed: boolean,
+  site: CompanySite | undefined,
+): string {
   const section = (title: string, status: string) => {
     const items = analysis.requirements.filter((r) => r.status === status);
     if (!items.length) return [];
@@ -34,6 +43,7 @@ function report(job: Job, analysis: Analysis, score: number, warnings: string[],
     ...(job.closes ? [closed ? `**Closed on ${job.closes}.**` : `**Apply by ${job.closes}.**`, ''] : []),
     ...(job.location ? [`Location: ${job.location}`, ''] : []),
     ...(job.url ? [`Link: ${job.url}`, ''] : []),
+    ...(site && site.kind !== 'direct' ? [`Company site: ${site.url}`, ''] : []),
     ...(job.partial
       ? ['Only a shortened description was available, so the score is rough. Read the full one at the link before applying.', '']
       : []),
@@ -79,7 +89,8 @@ export async function processJob(
     files['resume.docx'] = await resumeDocx(checked.docs);
     files['cover-letter.docx'] = await coverLetterDocx(checked.docs, analysis.title, analysis.company, new Date());
   }
-  files['report.md'] = report(job, analysis, score, warnings, skipped, closed);
+  const site = companySite({ ...job, title: analysis.title, company: analysis.company }, await loadCompanies());
+  files['report.md'] = report(job, analysis, score, warnings, skipped, closed, site);
 
   // The hash keeps two jobs with the same title and company apart.
   const name = slug(`${analysis.company} ${analysis.title}`) || 'job';
