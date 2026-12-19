@@ -56,3 +56,10 @@ test('the same job under slightly different company names is one job', () => {
   assert.notEqual(sameJobKey({ title, company: 'Northwind' }), sameJobKey({ title, company: 'Contoso' }));
   assert.equal(sameJobKey({ title }), undefined);
 });
+
+test('years in the title count too', () => {
+  const years = (title: string) => precheck({ key: 'k', title, description: 'Build apps.' }, '2 years of experience', 60).years;
+  assert.equal(years('Senior Platform Developers (12 or more yrs experience mandatory)'), 12);
+  assert.equal(years('Solutions Consultant - 5yrs - AI tools'), 5);
+  assert.equal(years('Software Engineer II'), undefined);
+});

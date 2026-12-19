@@ -3,8 +3,10 @@ import { parseArgs } from 'node:util';
 import { findJobs, label, processItems, run } from './src/app.js';
 import { addCompany, loadCompanies } from './src/boards.js';
 import { DEFAULT_MIN_SCORE, UserError } from './src/config.js';
+import { daysBetween, dueFollowUps, followUpMessage } from './src/followup.js';
 import { pickItems, readInbox, type InboxItem } from './src/inbox.js';
 import { checkModelConfig } from './src/llm.js';
+import { today } from './src/precheck.js';
 import { loadResume } from './src/resume.js';
 import {
   jobFromFile,
@@ -12,7 +14,7 @@ import {
   listJobFiles,
   type SearchQuery,
 } from './src/sources.js';
-import { loadJobs, markJob, STATUSES } from './src/tracker.js';
+import { loadJobs, markFollowedUp, markJob, STATUSES } from './src/tracker.js';
 import { startServer } from './src/server.js';
 
 const HELP = `Job application bot
@@ -27,6 +29,9 @@ const HELP = `Job application bot
   npx tsx index.ts companies add <link>     Add a company, using its Greenhouse or Lever link
   npx tsx index.ts list                     Show every job processed so far
   npx tsx index.ts mark <number> <status>   Set status: ${STATUSES.join(', ')}
+                                            For an earlier day: mark 3 applied 2026-01-31
+  npx tsx index.ts followups                Show applications with no reply for 7 days, and a message to send
+  npx tsx index.ts followups done <number>  Note that you sent a follow-up
 
 Options
   --role, --location, --skills  Answer the search questions up front (skills separated by commas)
@@ -54,16 +59,15 @@ async function askSearch({ role, location, skills }: SearchAnswers): Promise<Sea
   if (process.stdin.isTTY && (role === undefined || location === undefined || skills === undefined)) {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     try {
-      while (!role?.trim()) role = await rl.question('Role (for example: flutter developer): ');
+      role ??= await rl.question('Role, for example flutter developer (Enter for any): ');
       location ??= await rl.question('Location (city, "remote", or Enter for all of India): ');
       skills ??= await rl.question('Skills, separated by commas (Enter for any): ');
     } finally {
       rl.close();
     }
   }
-  if (!role?.trim()) throw new UserError('Please give a role, for example: --role "flutter developer"');
   return {
-    role: role.trim(),
+    role: (role ?? '').trim(),
     location: location ?? '',
     skills: (skills ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   };
@@ -113,13 +117,28 @@ async function main() {
     for (const j of jobs) {
       const score = `${j.score}%`.padStart(4);
       console.log(`${String(j.id).padStart(3)}  ${j.status.padEnd(9)}  ${score}  ${j.date}  ${label(j)}`);
-      console.log(`     ${j.closes ? `Closes ${j.closes}. ` : ''}${j.folder}`);
+      console.log(`     ${j.applied ? `Applied ${j.applied}. ` : ''}${j.closes ? `Closes ${j.closes}. ` : ''}${j.folder}`);
     }
+    const due = dueFollowUps(jobs, today()).length;
+    if (due) console.log(`\n${due} application(s) need a follow-up. See: npx tsx index.ts followups`);
     return;
   }
   if (command === 'mark') {
-    const job = await markJob(Number(args[0]), args[1] ?? '');
+    const job = await markJob(Number(args[0]), args[1] ?? '', args[2]);
     return console.log(`Number ${job.id}, ${job.title}, is now "${job.status}".`);
+  }
+  if (command === 'followups') {
+    if (args[0] === 'done') {
+      const job = await markFollowedUp(Number(args[1]));
+      return console.log(`Noted: you followed up on number ${job.id}, ${label(job)}.`);
+    }
+    const due = dueFollowUps(await loadJobs(), today());
+    if (!due.length) return console.log('No follow-ups are due.');
+    for (const job of due) {
+      console.log(`Number ${job.id}: ${label(job)}. Applied ${daysBetween(job.applied!, today())} days ago.\n`);
+      console.log(`${followUpMessage(job).replace(/^(?=.)/gm, '    ')}\n`);
+    }
+    return console.log('After sending one: npx tsx index.ts followups done <number>\nIf they replied, update its status: npx tsx index.ts mark <number> interview');
   }
   if (command === 'companies') {
     if (args[0] === 'add') {
@@ -166,6 +185,7 @@ async function main() {
   const items = await findJobs(await askSearch(values), resume, options.minScore);
   console.log();
   showInbox(items, values.all);
+  console.log('Jobs from earlier searches: npx tsx index.ts inbox');
 
   const suitable = items.filter((i) => !i.check.problem);
   if (limit) return finish(await processItems(suitable.slice(0, limit), resume, options));

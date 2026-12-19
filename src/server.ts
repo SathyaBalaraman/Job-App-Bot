@@ -5,13 +5,14 @@ import mammoth from 'mammoth';
 import { z } from 'zod';
 import { findJobs, label, processItems } from './app.js';
 import { DEFAULT_MIN_SCORE, OUTPUT_DIR, UserError } from './config.js';
+import { daysBetween, dueFollowUps, followUpMessage, followUpOn } from './followup.js';
 import { addToInbox, dismiss, onlyNew, pickItems, readInbox } from './inbox.js';
 import { checkModelConfig, currentModel } from './llm.js';
 import { say, sendProgressTo } from './log.js';
-import { yearsHeld } from './precheck.js';
+import { today, yearsHeld } from './precheck.js';
 import { loadResume } from './resume.js';
 import { hasAdzunaKeys, jobFromText, jobFromUrl } from './sources.js';
-import { loadJobs, markJob, STATUSES } from './tracker.js';
+import { loadJobs, markFollowedUp, markJob, STATUSES } from './tracker.js';
 
 const WEB_DIR = path.join(import.meta.dirname, '..', 'web');
 const PAGES: Record<string, [file: string, type: string]> = {
@@ -50,6 +51,9 @@ function start(name: string, work: () => Promise<unknown>): void {
     });
 }
 
+/** The last search, so the page can show its results apart from older jobs. */
+let latestSearch: { time: number; name: string; ids: number[] } | undefined;
+
 const reasonOrText = (promise: Promise<string>) =>
   promise.then(
     (text) => ({ text, problem: undefined }),
@@ -67,6 +71,7 @@ async function state() {
     }
   };
   const inbox = await readInbox(resume.text, DEFAULT_MIN_SCORE);
+  const jobs = await loadJobs();
   return {
     problems: {
       resume: resume.problem,
@@ -81,6 +86,7 @@ async function state() {
     },
     model: problemWith(checkModelConfig) ? undefined : currentModel(),
     statuses: STATUSES,
+    search: latestSearch,
     inbox: inbox.map(({ id, job, check }) => ({
       id,
       title: job.title || 'Untitled job',
@@ -92,7 +98,15 @@ async function state() {
       description: job.description,
       check,
     })),
-    jobs: (await loadJobs()).map(({ key: _key, folder: _folder, ...job }) => job),
+    jobs: jobs.map((tracked) => {
+      const { key: _key, folder: _folder, ...job } = tracked;
+      return { ...job, followUpOn: followUpOn(tracked) };
+    }),
+    followUps: dueFollowUps(jobs, today()).map((job) => ({
+      id: job.id,
+      days: daysBetween(job.applied!, today()),
+      message: followUpMessage(job),
+    })),
   };
 }
 
@@ -130,10 +144,10 @@ async function body<T extends z.ZodType>(request: IncomingMessage, schema: T): P
   }
 }
 
-const SearchBody = z.object({ role: z.string().trim().min(1), location: z.string(), skills: z.string() });
+const SearchBody = z.object({ role: z.string().trim(), location: z.string(), skills: z.string() });
 const AddBody = z.object({ url: z.string().trim(), text: z.string().trim(), title: z.string().trim(), company: z.string().trim() });
 const PickBody = z.object({ ids: z.array(z.number().int()).min(1).max(50), force: z.boolean() });
-const MarkBody = z.object({ id: z.number().int(), status: z.string() });
+const MarkBody = z.object({ id: z.number().int(), status: z.string(), date: z.string().optional() });
 const IdBody = z.object({ id: z.number().int() });
 
 async function post(route: string, request: IncomingMessage): Promise<unknown> {
@@ -141,9 +155,12 @@ async function post(route: string, request: IncomingMessage): Promise<unknown> {
     const { role, location, skills } = await body(request, SearchBody);
     const resume = await loadResume();
     const query = { role, location, skills: skills.split(',').map((s) => s.trim()).filter(Boolean) };
-    start(`Searching for ${role}`, async () => {
+    const name = [role || query.skills.join(', ') || 'jobs that fit your resume', location.trim()].filter(Boolean).join(', ');
+    start(`Searching for ${name}`, async () => {
       const items = await findJobs(query, resume, DEFAULT_MIN_SCORE);
-      say(`Done. ${items.filter((i) => !i.check.problem).length} suitable job(s) are waiting.`);
+      latestSearch = { time: Date.now(), name, ids: items.map((i) => i.id) };
+      const suitable = items.filter((i) => !i.check.problem).length;
+      say(`Done. ${suitable} suitable job(s) for this search, ${items.length - suitable} unsuitable.`);
     });
     return {};
   }
@@ -169,8 +186,12 @@ async function post(route: string, request: IncomingMessage): Promise<unknown> {
     return {};
   }
   if (route === '/api/mark') {
-    const { id, status } = await body(request, MarkBody);
-    await markJob(id, status);
+    const { id, status, date } = await body(request, MarkBody);
+    await markJob(id, status, date);
+    return {};
+  }
+  if (route === '/api/followed-up') {
+    await markFollowedUp((await body(request, IdBody)).id);
     return {};
   }
   if (route === '/api/dismiss') {

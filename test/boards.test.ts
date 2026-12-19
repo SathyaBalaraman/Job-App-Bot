@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { companyFromLink, fromGreenhouse, fromLever, loadCompanies, matchesLocation, matchesRole } from '../src/boards.js';
+import { companyFromLink, fromGreenhouse, fromLever, loadCompanies, matchesLocation, matchesRole, namesSkill } from '../src/boards.js';
 
 test('Greenhouse jobs are read, with decoded text and the employer deadline', () => {
   const [job] = fromGreenhouse(
@@ -63,6 +63,13 @@ test('roles: the right kind of job, with technologies also found in the descript
   assert.ok(!matchesRole('mobile developer', 'Backend Engineer', () => 'We have a mobile app'));
   assert.ok(matchesRole('full stack developer', 'Fullstack Engineer', () => ''));
   assert.ok(!matchesRole('java developer', 'JavaScript Engineer', () => ''));
+});
+
+test('skills are found as whole words, and empty fields match everything', () => {
+  assert.ok(namesSkill('We use React-Native daily', ['redux', 'react native']));
+  assert.ok(!namesSkill('Digital team, curiosity', ['git', 'ios']));
+  assert.ok(namesSkill('Anything', []));
+  assert.ok(matchesRole('', 'Accountant', () => ''));
 });
 
 test('companies are recognised from links, and the starter list is valid', async () => {

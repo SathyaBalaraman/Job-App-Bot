@@ -10,67 +10,67 @@
 </head>
 <body>
 <header>
-  <div class="bar">
-    <h1>Job desk</h1>
-    <p id="model"></p>
-  </div>
-  <form id="search">
-    <label>Role <input id="role" name="role" required placeholder="react native developer" autocomplete="off"></label>
-    <label>Location <input id="location" name="location" placeholder="City, remote, or all of India" autocomplete="off"></label>
-    <label>Skills <input id="skills" name="skills" placeholder="Optional, separated by commas" autocomplete="off"></label>
-    <button>Find jobs</button>
-  </form>
+  <h1>Job desk</h1>
+  <nav>
+    <button id="tab-inbox">Found jobs <span id="count-inbox"></span></button>
+    <button id="tab-jobs">My applications <span id="count-jobs"></span></button>
+  </nav>
+  <p id="model"></p>
+  <button id="add-open" class="quiet">Add a job</button>
 </header>
 
-<section id="funnel" aria-label="Your progress"></section>
-<div id="problems" role="alert"></div>
+<form id="search" role="search">
+  <label>Role <input id="role" name="role" placeholder="Any role" autocomplete="off"></label>
+  <label>Location <input id="location" name="location" placeholder="Anywhere in India, a city or remote" autocomplete="off"></label>
+  <label>Skills <input id="skills" name="skills" placeholder="Any, or a list: react, redux" autocomplete="off"></label>
+  <button>Find jobs</button>
+</form>
 
-<section id="activity" aria-live="polite" hidden>
-  <h2 id="task"></h2>
-  <pre id="log"></pre>
-</section>
-
-<nav>
-  <button id="tab-inbox" aria-controls="inbox"></button>
-  <button id="tab-jobs" aria-controls="jobs"></button>
-  <button id="add-open" class="plain">Add a job</button>
-</nav>
+<div id="notices">
+  <div id="problems" role="alert"></div>
+  <section id="activity" hidden>
+    <details id="activity-details">
+      <summary><span id="task" aria-live="polite"></span></summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+  <section id="followups" aria-labelledby="followups-title" hidden>
+    <h2 id="followups-title">Time to follow up</h2>
+    <ul id="followups-list"></ul>
+  </section>
+</div>
 
 <main>
-  <section id="inbox">
-    <div class="tools">
-      <p id="inbox-note"></p>
-      <label class="check"><input type="checkbox" id="show-hidden"> <span id="hidden-label"></span></label>
+  <section aria-label="Jobs">
+    <div id="filters">
+      <div id="chips" role="group" aria-label="Filters"></div>
+      <div id="refine">
+        <input id="filter-text" type="search" placeholder="Title, company or city" aria-label="Filter this list" autocomplete="off">
+        <select id="sort" aria-label="Sort by">
+          <option value="match">Best match</option>
+          <option value="closing">Closing soonest</option>
+          <option value="newest">Newest found</option>
+        </select>
+      </div>
     </div>
-    <ul id="inbox-list"></ul>
+    <p id="shown" aria-live="polite"></p>
+    <ul id="list"></ul>
   </section>
-  <section id="jobs" hidden>
-    <ul id="jobs-list"></ul>
-  </section>
+  <aside id="panel" aria-label="Job details"></aside>
 </main>
 
 <div id="pick" hidden>
   <p id="pick-text"></p>
-  <button id="pick-clear" class="plain">Clear</button>
+  <button id="pick-clear" class="quiet">Clear</button>
   <button id="pick-go">Write documents</button>
 </div>
 
-<dialog id="details" aria-labelledby="details-title">
-  <div class="dialog-head">
-    <div><h2 id="details-title"></h2><p id="details-sub"></p></div>
-    <button id="details-close" class="plain">Close</button>
-  </div>
-  <div id="details-links"></div>
-  <div id="details-tabs"></div>
-  <div id="details-body"></div>
-</dialog>
-
 <dialog id="add" aria-labelledby="add-title">
   <form id="add-form">
-    <div class="dialog-head"><h2 id="add-title">Add a job</h2><button type="button" id="add-close" class="plain">Close</button></div>
+    <div class="dialog-head"><h2 id="add-title">Add a job</h2><button type="button" id="add-close" class="quiet">Close</button></div>
     <p>Paste a link. If the site needs a login, such as LinkedIn, paste the description too.</p>
     <label>Link <input id="add-url" name="url" type="url" placeholder="https://"></label>
-    <label>Description <textarea id="add-text" name="text" rows="9"></textarea></label>
+    <label>Description <textarea id="add-text" name="text" rows="8"></textarea></label>
     <div class="pair">
       <label>Title <input id="add-job-title" name="title" autocomplete="off"></label>
       <label>Company <input id="add-company" name="company" autocomplete="off"></label>

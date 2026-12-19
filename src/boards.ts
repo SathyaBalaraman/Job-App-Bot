@@ -169,15 +169,23 @@ export function matchesLocation(location: string, wanted: string): boolean {
 const JOB_NOUN = /\b(developer|engineer|programmer|sde|swe|architect|development)s?\b/i;
 const NOT_DISTINCT = /^(developer|engineer|programmer|sde|swe|senior|junior|sr|jr|lead|fresher|intern)s?$/i;
 
+/** Finds whole words only, so "git" is not found in "digital". */
+function phrase(words: string[]): RegExp {
+  const spelled = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]*');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${spelled}(?![\\p{L}\\p{N}])`, 'iu');
+}
+
+export const namesSkill = (text: string, skills: string[]) =>
+  !skills.length || skills.some((skill) => phrase(skill.split(/\s+/)).test(text));
+
 /** "react native developer" needs an engineering title, with React Native in the title or the description. */
 export function matchesRole(role: string, title: string, describe: () => string): boolean {
   if (JOB_NOUN.test(role) && !JOB_NOUN.test(title)) return false;
   const distinct = role.split(/[\s,/]+/).filter((w) => w && !NOT_DISTINCT.test(w));
   if (!distinct.length) return true;
-  const spelled = distinct.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]*');
-  const phrase = new RegExp(`(?<![\\p{L}\\p{N}])${spelled}(?![\\p{L}\\p{N}])`, 'iu');
+  const wanted = phrase(distinct);
   // Words like "mobile" are in too many descriptions to mean anything there; technologies are not.
-  return phrase.test(title) || (isSkill(distinct.join(' ')) && phrase.test(describe()));
+  return wanted.test(title) || (isSkill(distinct.join(' ')) && wanted.test(describe()));
 }
 
 export async function searchBoards(query: SearchQuery): Promise<Job[]> {
@@ -191,8 +199,7 @@ export async function searchBoards(query: SearchQuery): Promise<Job[]> {
         for (const { describe, ...job } of await fetchBoard(company)) {
           if (!matchesLocation(job.location, query.location) || !matchesRole(query.role, job.title, describe)) continue;
           const description = describe().slice(0, MAX_DESCRIPTION);
-          const text = `${job.title}\n${description}`.toLowerCase();
-          if (query.skills.length && !query.skills.some((s) => text.includes(s.toLowerCase()))) continue;
+          if (!namesSkill(`${job.title}\n${description}`, query.skills)) continue;
           jobs.push({ ...job, description });
         }
       } catch (error) {

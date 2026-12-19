@@ -75,6 +75,7 @@ export async function jobFromUrl(url: string): Promise<Job> {
 
 // ---------- Adzuna search ----------
 
+/** Every part is optional: an empty one means "any". */
 export interface SearchQuery {
   role: string;
   location: string;
@@ -95,8 +96,11 @@ export function adzunaParams(query: SearchQuery): URLSearchParams {
   // Adzuna has no remote filter, so "remote" is searched as a keyword.
   const remote = /\bremote\b/i.test(query.location);
   const place = query.location.replace(/\b(remote|india)\b/gi, '').replace(/^[\s,]+|[\s,]+$/g, '');
-  params.set('what', remote ? `${query.role} remote` : query.role);
-  if (query.skills.length) params.set('what_or', query.skills.join(' '));
+  // "what_or" matches any single word, so one skill such as "react native" is better searched as a whole.
+  const oneSkill = !query.role && query.skills.length === 1;
+  const what = [query.role, oneSkill ? query.skills[0] : '', remote ? 'remote' : ''].filter(Boolean).join(' ');
+  if (what) params.set('what', what);
+  if (query.skills.length && !oneSkill) params.set('what_or', query.skills.join(' '));
   if (place) params.set('where', place);
   return params;
 }

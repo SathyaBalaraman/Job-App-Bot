@@ -4,7 +4,7 @@ import type { Job } from './types.js';
 
 const LEARNING_LINE = /^[-\s]*(currently )?(learning|familiar|basics?|beginner|exposure)\b/i;
 const OPTIONAL = /\b(preferred|preferably|nice to have|good to have|bonus|a plus|is a plus|desirable|optional)\b/i;
-const YEARS = /(\d{1,2})(?:\.\d)?\s*\+?\s*(?:(?:-|–|—|to)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?)\b/gi;
+const YEARS = /(\d{1,2})(?:\.\d)?\s*\+?\s*(?:(?:-|–|—|to)\s*\d{1,2}\s*\+?\s*|or more\s+)?(?:years?|yrs?)\b/gi;
 const ABOUT_EXPERIENCE = /\b(experience|exp|hands-on|professional|development|working|react|flutter|industry)\b/i;
 
 /** The highest minimum number of years the text requires, or undefined when it asks for none. */
@@ -87,6 +87,10 @@ function skillsIn(text: string): Set<string> {
   return found;
 }
 
+/** Technologies on the resume, without those the user is still learning. */
+export const resumeSkills = (resume: string) =>
+  skillsIn(resume.split('\n').filter((l) => !LEARNING_LINE.test(l)).join('\n'));
+
 const SENIOR = /\b(senior|sr|lead|staff|principal|architect|manager|III|IV)\b/i;
 
 /** Is this the name of a known technology? */
@@ -108,10 +112,11 @@ export interface Precheck {
 export const today = () => new Date().toLocaleDateString('en-CA');
 
 export function precheck(job: Job, resume: string, minScore: number): Precheck {
-  const known = skillsIn(resume.split('\n').filter((l) => !LEARNING_LINE.test(l)).join('\n'));
+  const known = resumeSkills(resume);
   const wanted = [...skillsIn(`${job.title ?? ''}\n${job.description}`)];
   const has = wanted.filter((s) => known.has(s));
-  const years = yearsRequired(job.description);
+  // Years in a title, such as "Developer - 5yrs", are always about experience.
+  const years = yearsRequired(`Experience: ${job.title ?? ''}\n${job.description}`);
   const held = yearsHeld(resume);
   const closes = closingDate(job.description) ?? job.closes;
   const tooSenior = SENIOR.test(job.title ?? '') && (held ?? 0) < 5;

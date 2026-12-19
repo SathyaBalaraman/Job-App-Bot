@@ -84,3 +84,14 @@ test('a pasted job is added once, can be dismissed, and statuses are checked', a
   assert.equal((await call('/api/mark', { id: 'x' })).status, 400);
   assert.equal(JSON.parse((await call('/api/state')).body).jobs[0].status, 'applied');
 });
+
+test('an old application is due for a follow-up until you send one', async () => {
+  const due = async () => JSON.parse((await call('/api/state')).body).followUps;
+  assert.equal((await call('/api/mark', { id: 1, status: 'applied', date: '2026-01-02' })).status, 200);
+  const [first] = await due();
+  assert.equal(first.id, 1);
+  assert.match(first.message, /Acme on 2 January/);
+  assert.equal((await call('/api/followed-up', { id: 1 })).status, 200);
+  assert.equal((await due()).length, 0);
+  assert.equal((await call('/api/followed-up', { id: 2 })).status, 400);
+});

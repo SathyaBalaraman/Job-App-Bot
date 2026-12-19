@@ -186,6 +186,9 @@ test('search settings map to Adzuna parameters', () => {
   const remote = adzunaParams({ role: 'flutter', location: 'Remote, India', skills: [] });
   assert.equal(remote.get('what'), 'flutter remote');
   assert.equal(remote.get('where'), null);
+  assert.equal(adzunaParams({ role: '', location: '', skills: [] }).get('what'), null);
+  const oneSkill = adzunaParams({ role: '', location: 'remote', skills: ['react native'] });
+  assert.deepEqual([oneSkill.get('what'), oneSkill.get('what_or')], ['react native remote', null]);
   assert.equal(adzunaParams({ role: 'x', location: 'Pune', skills: [] }).get('where'), 'Pune');
 });
 

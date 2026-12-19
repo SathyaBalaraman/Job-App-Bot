@@ -72,6 +72,13 @@ export async function readInbox(resume: string, minScore: number): Promise<Inbox
     .sort((a, b) => b.check.rank - a.check.rank || a.id - b.id);
 }
 
+/** The waiting jobs that a search found, including ones that were already in the list. */
+export function foundAgain(items: InboxItem[], found: Job[]): InboxItem[] {
+  const keys = new Set(found.flatMap((job) => [job.key, sameJobKey(job)]));
+  keys.delete(undefined);
+  return items.filter(({ job }) => keys.has(job.key) || keys.has(sameJobKey(job)));
+}
+
 /** Turn "3 5" or "i3, i5" into inbox items. */
 export function pickItems(items: InboxItem[], text: string): InboxItem[] {
   const ids = text.split(/[\s,]+/).filter(Boolean);
