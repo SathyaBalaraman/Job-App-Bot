@@ -78,3 +78,7 @@ Inspired by [career-ops](https://github.com/career-ops-hq/career-ops), a much la
 ## Checks
 
 `npm test` and `npm run typecheck`.
+
+## License
+
+[MIT](LICENSE)
