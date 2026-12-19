@@ -31,7 +31,7 @@ const day = (iso) =>
 
 // ---------- Lists ----------
 
-function inboxRow({ id, title, company, location, partial, check, ...job }) {
+function inboxRow({ id, title, company, location, partial, direct, check, ...job }) {
   const total = check.has.length + check.lacks.length;
   const tick = el('input', { type: 'checkbox', id: `pick-${id}`, checked: picked.has(id) });
   tick.setAttribute('aria-label', `Choose ${title}`);
@@ -66,6 +66,7 @@ function inboxRow({ id, title, company, location, partial, check, ...job }) {
         el('span', { textContent: total ? `${check.has.length} of ${total} skills` : 'No skills named' }),
         check.years ? el('span', { textContent: `Asks for ${check.years}+ years` }) : '',
         check.closes ? el('span', { textContent: `Closes ${day(check.closes)}` }) : '',
+        direct ? el('span', { textContent: 'Direct from the company' }) : '',
         partial ? el('span', { textContent: 'Short description only' }) : '',
         check.problem ? el('span', { className: 'warn', textContent: capital(check.problem) }) : '',
       ),

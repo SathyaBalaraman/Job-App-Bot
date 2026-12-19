@@ -10,7 +10,7 @@ import { checkModelConfig, currentModel } from './llm.js';
 import { say, sendProgressTo } from './log.js';
 import { yearsHeld } from './precheck.js';
 import { loadResume } from './resume.js';
-import { adzunaKeys, jobFromText, jobFromUrl } from './sources.js';
+import { hasAdzunaKeys, jobFromText, jobFromUrl } from './sources.js';
 import { loadJobs, markJob, STATUSES } from './tracker.js';
 
 const WEB_DIR = path.join(import.meta.dirname, '..', 'web');
@@ -75,7 +75,9 @@ async function state() {
           ? 'Your resume does not state your years of experience, so jobs asking for too many are not hidden. Add YEARS_EXPERIENCE=2 (your number) to .env and restart.'
           : undefined,
       model: problemWith(checkModelConfig),
-      search: problemWith(adzunaKeys),
+      search: hasAdzunaKeys()
+        ? undefined
+        : 'Only company job boards are searched. To find more jobs, add free Adzuna keys to .env (https://developer.adzuna.com) and restart.',
     },
     model: problemWith(checkModelConfig) ? undefined : currentModel(),
     statuses: STATUSES,
@@ -86,6 +88,7 @@ async function state() {
       location: job.location,
       url: job.url,
       partial: job.partial,
+      direct: /^(greenhouse|lever):/.test(job.key),
       description: job.description,
       check,
     })),
@@ -136,7 +139,6 @@ const IdBody = z.object({ id: z.number().int() });
 async function post(route: string, request: IncomingMessage): Promise<unknown> {
   if (route === '/api/search') {
     const { role, location, skills } = await body(request, SearchBody);
-    adzunaKeys();
     const resume = await loadResume();
     const query = { role, location, skills: skills.split(',').map((s) => s.trim()).filter(Boolean) };
     start(`Searching for ${role}`, async () => {

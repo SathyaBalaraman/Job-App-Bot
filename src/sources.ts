@@ -101,7 +101,9 @@ export function adzunaParams(query: SearchQuery): URLSearchParams {
   return params;
 }
 
-export function adzunaKeys(): { app_id: string; app_key: string } {
+export const hasAdzunaKeys = () => Boolean(process.env.ADZUNA_APP_ID?.trim() && process.env.ADZUNA_APP_KEY?.trim());
+
+function adzunaKeys(): { app_id: string; app_key: string } {
   const hint = 'Register at https://developer.adzuna.com to get a free app id and key.';
   return { app_id: requireEnv('ADZUNA_APP_ID', hint), app_key: requireEnv('ADZUNA_APP_KEY', hint) };
 }

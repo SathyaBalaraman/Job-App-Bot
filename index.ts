@@ -1,12 +1,12 @@
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { findJobs, label, processItems, run } from './src/app.js';
+import { addCompany, loadCompanies } from './src/boards.js';
 import { DEFAULT_MIN_SCORE, UserError } from './src/config.js';
 import { pickItems, readInbox, type InboxItem } from './src/inbox.js';
 import { checkModelConfig } from './src/llm.js';
 import { loadResume } from './src/resume.js';
 import {
-  adzunaKeys,
   jobFromFile,
   jobFromUrl,
   listJobFiles,
@@ -20,9 +20,11 @@ const HELP = `Job application bot
   npx tsx index.ts web                      Open the dashboard in your browser
   npx tsx index.ts files [file...]          Use job.txt and jobs/*.txt, or the files you name
   npx tsx index.ts url <link...>            Read job pages
-  npx tsx index.ts search                   Search Adzuna, rank the jobs, and choose which to process
+  npx tsx index.ts search                   Search Adzuna and company job boards, rank the jobs, and choose
   npx tsx index.ts inbox                    Show found jobs that are still waiting (--all includes hidden ones)
   npx tsx index.ts pick <number...>         Process waiting jobs, for example: pick i3 i5
+  npx tsx index.ts companies                Show the companies whose job boards are searched
+  npx tsx index.ts companies add <link>     Add a company, using its Greenhouse or Lever link
   npx tsx index.ts list                     Show every job processed so far
   npx tsx index.ts mark <number> <status>   Set status: ${STATUSES.join(', ')}
 
@@ -79,6 +81,7 @@ function showInbox(items: InboxItem[], all: boolean): void {
       check.years ? `${check.years}+ years` : '',
       check.closes ? `closes ${check.closes}` : '',
       job.partial ? 'short description only' : '',
+      /^(greenhouse|lever):/.test(job.key) ? 'direct from the company' : '',
       check.problem ? `HIDDEN: ${check.problem}` : '',
     ];
     console.log(`      ${facts.filter(Boolean).join(' | ')}`);
@@ -118,6 +121,14 @@ async function main() {
     const job = await markJob(Number(args[0]), args[1] ?? '');
     return console.log(`Number ${job.id}, ${job.title}, is now "${job.status}".`);
   }
+  if (command === 'companies') {
+    if (args[0] === 'add') {
+      const { company, jobs } = await addCompany(args[1] ?? '');
+      return console.log(`Added ${company.name}, which has ${jobs} open job(s). It is included in every search from now on.`);
+    }
+    const companies = await loadCompanies();
+    return console.log(`${companies.length} companies: ${companies.map((c) => c.name).join(', ')}`);
+  }
   if (command === 'web') {
     const port = wholeNumber(values.port, 4321, '--port', 1024, 65535);
     await startServer(port);
@@ -134,7 +145,6 @@ async function main() {
   if (command === 'pick' && !args.length) throw new UserError('Please give at least one job number, for example: pick i3');
   if (command === 'inbox') return showInbox(await readInbox(await loadResume(), options.minScore), values.all);
   checkModelConfig();
-  if (command === 'search') adzunaKeys(); // Fail before asking questions.
   const resume = await loadResume();
   const finish = (failures: number) => {
     if (failures) process.exitCode = 1;

@@ -89,6 +89,9 @@ function skillsIn(text: string): Set<string> {
 
 const SENIOR = /\b(senior|sr|lead|staff|principal|architect|manager|III|IV)\b/i;
 
+/** Is this the name of a known technology? */
+export const isSkill = (text: string) => SPELLINGS.some((s) => s.spelling === text.toLowerCase().trim());
+
 export interface Precheck {
   years?: number;
   closes?: string;

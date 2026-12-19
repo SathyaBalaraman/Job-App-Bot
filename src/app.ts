@@ -1,9 +1,10 @@
 // What the commands and the dashboard have in common.
+import { searchBoards } from './boards.js';
 import { addToInbox, onlyNew, readInbox, type InboxItem } from './inbox.js';
 import { say } from './log.js';
 import { precheck } from './precheck.js';
 import { processJob, type ProcessOptions } from './process.js';
-import { searchAdzuna, withFullDescription, type SearchQuery } from './sources.js';
+import { hasAdzunaKeys, searchAdzuna, withFullDescription, type SearchQuery } from './sources.js';
 import { loadJobs } from './tracker.js';
 import type { Job } from './types.js';
 
@@ -57,16 +58,38 @@ export const processItems = (items: InboxItem[], resume: string, options: Proces
     options,
   );
 
-/** Search, read the full descriptions and put new jobs in the inbox. Uses no AI. */
+const MAX_NEW = 60;
+
+/** Search company job boards and Adzuna, and put new jobs in the inbox. Uses no AI. */
 export async function findJobs(query: SearchQuery, resume: string, minScore: number): Promise<InboxItem[]> {
-  const found = await searchAdzuna(query);
-  const fresh = await onlyNew(found);
-  say(`Found ${found.length} job(s), ${fresh.length} new. Reading and ranking them, without AI...`);
+  const adzuna = async () => {
+    if (!hasAdzunaKeys()) {
+      say('Adzuna: not searched, because its keys are not in .env.');
+      return [];
+    }
+    try {
+      const jobs = await searchAdzuna(query);
+      say(`Adzuna: ${jobs.length} job(s).`);
+      return jobs;
+    } catch (error) {
+      say(`Adzuna: ${(error as Error).message}`);
+      return [];
+    }
+  };
+  say('Searching...');
+  const [direct, listed] = await Promise.all([searchBoards(query), adzuna()]);
+  // Company boards go first, so when a job is on both, the link leads straight to the employer.
+  const fresh = await onlyNew([...direct, ...listed]);
+  say(`${fresh.length} new job(s). Reading and ranking them, without AI...`);
   const complete: Job[] = [];
   // A few at a time, to be gentle on the site.
   for (let i = 0; i < fresh.length; i += 3) {
     complete.push(...(await Promise.all(fresh.slice(i, i + 3).map(withFullDescription))));
   }
-  await addToInbox(complete);
+  const ranked = complete
+    .map((job) => ({ job, check: precheck(job, resume, minScore) }))
+    .sort((a, b) => Number(Boolean(a.check.problem)) - Number(Boolean(b.check.problem)) || b.check.rank - a.check.rank);
+  if (ranked.length > MAX_NEW) say(`Keeping the best ${MAX_NEW}. A more specific role or location finds fewer, better jobs.`);
+  await addToInbox(ranked.slice(0, MAX_NEW).map(({ job }) => job));
   return readInbox(resume, minScore);
 }
