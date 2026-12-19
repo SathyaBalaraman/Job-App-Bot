@@ -2,34 +2,71 @@
 
 Compares your resume with job descriptions and, for good matches, writes a tailored resume and cover letter as Word files. It never submits an application; you review the files and apply yourself.
 
+## Who it suits
+
+It is built for software jobs in India. Searches only cover India.
+
+Other roles, such as accountant or nurse, work too, with some limits:
+
+- The quick skill match only knows technology names, so many jobs show "0 of 0 skills" and the order is less useful.
+- Most of the company job boards belong to tech companies, so add the free Adzuna key (step 5).
+- Always type a role when you search.
+
 ## Setup
 
-No keys, resume or results come with this project. Everyone who clones or forks it uses their own API keys, their own Ollama and their own resume. Never commit `.env`.
+You don't need to read or change any code. You need a terminal, such as Command Prompt on Windows or Terminal on a Mac.
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+No keys, resume or results come with this project. Everyone uses their own.
 
-1. Get the code and install it:
+1. **Install [Node.js](https://nodejs.org)**, version 22 or newer. Then open a new terminal.
+
+2. **Download the project.** Choose **Code > Download ZIP** at the top of the GitHub page and unzip it. Or, if you have [Git](https://git-scm.com):
 
    ```
    git clone https://github.com/SathyaBalaraman/Job-App-Bot.git
-   cd Job-App-Bot
+   ```
+
+3. **Install it.** In the terminal, go to the project folder, the one that contains `package.json`, and run:
+
+   ```
    npm install
    ```
 
-2. Copy `.env.example` to `.env`. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey), then fill in `GEMINI_API_KEY` and `GEMINI_MODEL` with a model your key can use.
-3. Save your resume as `resume.docx` in this folder. Keep contact details in the main page, because Word headers, footers and text boxes may not be read.
-4. Optional: company job boards are searched without a key. For many more jobs, register at <https://developer.adzuna.com> and add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` to `.env`.
-5. Optional: to keep working when Gemini is overloaded or out of quota, install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and add `OLLAMA_MODEL=qwen3:8b` to `.env`. With no Gemini key, the bot uses Ollama only.
+   If PowerShell says that running scripts is disabled, use Command Prompt instead.
 
-Try it with the made-up job in this project: `npx tsx index.ts files docs/sample-job.txt`.
+4. **Add your Gemini key.** Get a free key from [Google AI Studio](https://aistudio.google.com/apikey). Make a copy of `.env.example` named `.env` and open it:
+
+   | Windows (Command Prompt) | Mac |
+   |---|---|
+   | `copy .env.example .env` | `cp .env.example .env` |
+   | `notepad .env` | `open -e .env` |
+
+   Fill in these two lines and save. The model shown works at the time of writing; AI Studio lists the current ones.
+
+   ```
+   GEMINI_API_KEY=your-key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
+
+   Your key is private. Never share or commit `.env`.
+
+5. **Optional: find many more jobs.** Company job boards are searched without a key. For the rest, register at <https://developer.adzuna.com> and fill in `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` in `.env`.
+
+6. **Add your resume.** Save it as a Word file named `resume.docx` in the project folder. Keep your contact details in the main page, because Word headers, footers and text boxes may not be read.
+
+7. **Start it:**
+
+   ```
+   npx tsx index.ts web
+   ```
+
+   Open the address it prints in your browser. Keep the terminal open while you use it, and press Ctrl+C to stop. Next time, only this step is needed.
+
+Optional: to keep working when Gemini is overloaded or out of quota, install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and add `OLLAMA_MODEL=qwen3:8b` to `.env`. With no Gemini key, the bot uses Ollama only.
 
 ## Dashboard
 
-```
-npx tsx index.ts web
-```
-
-Open the address it prints. Search, choose jobs, read reports, download documents and track your applications. It only listens on your own computer. Everything below also works from the terminal and uses the same lists, but don't run a command while the dashboard is working on a job.
+Search, choose jobs, read reports, download documents and track your applications. It only listens on your own computer. The terminal commands below use the same lists, but don't run one while the dashboard is working on a job.
 
 ![Found jobs, ranked by matching skills](docs/found-jobs.png)
 
@@ -37,7 +74,15 @@ Open the address it prints. Search, choose jobs, read reports, download document
 
 The screenshots use made-up data.
 
-## Use
+## Terminal commands
+
+Most of what the dashboard does can also be done with commands. To try the bot with a made-up job:
+
+```
+npx tsx index.ts files docs/sample-job.txt
+```
+
+All commands:
 
 ```
 npx tsx index.ts files                 # job.txt and every .txt file in jobs/
