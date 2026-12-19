@@ -6,12 +6,22 @@ Compares your resume with job descriptions and, for good matches, writes a tailo
 
 No keys, resume or results come with this project. Everyone who clones or forks it uses their own API keys, their own Ollama and their own resume. Never commit `.env`.
 
-1. Run `npm install`.
-2. Copy `.env.example` to `.env` and fill in `GEMINI_API_KEY` and `GEMINI_MODEL`.
-3. Save your resume as `resume.docx` in this folder. Keep contact details in the main page, because Word headers, footers and text boxes may not be read.
-4. Company job boards are searched without a key. For many more jobs, register at <https://developer.adzuna.com> and add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` to `.env`.
+You need [Node.js](https://nodejs.org) 22 or newer.
 
+1. Get the code and install it:
+
+   ```
+   git clone https://github.com/SathyaBalaraman/Job-App-Bot.git
+   cd Job-App-Bot
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env`. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey), then fill in `GEMINI_API_KEY` and `GEMINI_MODEL` with a model your key can use.
+3. Save your resume as `resume.docx` in this folder. Keep contact details in the main page, because Word headers, footers and text boxes may not be read.
+4. Optional: company job boards are searched without a key. For many more jobs, register at <https://developer.adzuna.com> and add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` to `.env`.
 5. Optional: to keep working when Gemini is overloaded or out of quota, install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and add `OLLAMA_MODEL=qwen3:8b` to `.env`. With no Gemini key, the bot uses Ollama only.
+
+Try it with the made-up job in this project: `npx tsx index.ts files docs/sample-job.txt`.
 
 ## Dashboard
 
@@ -59,7 +69,7 @@ Each job gets a folder in `output/` with `report.md`, `job.txt`, and, when the s
 - **Links:** sites that need a login, such as LinkedIn, often can't be read. Paste the text into a file instead.
 - **Company job boards:** search also reads the public Greenhouse and Lever boards of the companies in `companies.json`, for jobs in India. These have full descriptions and lead straight to the employer. Companies you add are saved in `output/`, outside git.
 - **Adzuna:** it shortens descriptions. The bot tries to read the full page, and the report says when it could not.
-- **Privacy:** your resume text is sent to the Gemini API, unless Ollama answers, which runs on your own computer. `resume.docx`, `output/` and `.env` are kept out of git.
+- **Privacy:** your resume text is sent to the Gemini API, unless Ollama answers, which runs on your own computer. On Gemini's free plan, Google may use what you send to improve its products. Searches send only the role, location and skills, or skill names from your resume when you leave role and skills empty. Git ignores `.env`, `output/`, `job.txt`, `jobs/` and all Word and PDF files, so `git add .` does not publish them.
 
 ## Credits
 

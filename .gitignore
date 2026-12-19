@@ -5,7 +5,13 @@
 *.docx
 *.doc
 *.pdf
+*.odt
+*.rtf
 output/
+# Jobs you are considering
+/job.txt
+/jobs/*
+!/jobs/.gitkeep
 
 node_modules/
 ~$*

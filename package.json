@@ -2,7 +2,11 @@
   "name": "job-app-bot",
   "type": "module",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "Finds jobs, compares them with your resume, and writes a tailored resume and cover letter. You apply yourself.",
+  "engines": {
+    "node": ">=22"
+  },
   "main": "index.ts",
   "scripts": {
     "test": "tsx --test test/*.test.ts",
